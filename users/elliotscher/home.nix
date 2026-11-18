@@ -753,6 +753,15 @@ in
   # actually re-runs (e.g. after `gradlew clean`), since that task syncs its
   # output directory and deletes anything not part of the extracted archive.
   #
+  # C++ robot programs hit the same wall one step earlier: GLFW also
+  # dlopen()s the X11 client libs (libX11, libXcursor, libXrandr, ...), which
+  # the JVM happens to have loaded for Java sims but nothing loads for a C++
+  # one, so the GUI fails with "X11: Failed to load Xlib". The binary is built
+  # by the devshell's Nix GCC (Nix glibc loader, not nix-ld), and its install
+  # script sets LD_LIBRARY_PATH to just <install dir>/lib. So the same links
+  # (GL and X11, all from the nix-ld set in common/configuration.nix) also go
+  # into every desktop C++ install directory after its install task runs.
+  #
   # Declared as a Gradle init script (applies to every WPILib project on this
   # machine) so nothing about it is project-specific or imperative - a
   # `home-manager switch` (or nixos-rebuild) is what puts it in place, not an
@@ -761,19 +770,30 @@ in
     // Personal, machine-local fix (not part of any project repo): see NixHub
     // users/elliotscher/home.nix for the full explanation.
     def nixLdLibDir = new File("/run/current-system/sw/share/nix-ld/lib")
+    // What GLFW (inside halsim_gui) dlopen()s: the GL stack and the X11 client libs.
+    def guiLibPattern = ~/lib(GL|GLX|GLdispatch|EGL|X11|X11-xcb|Xcursor|Xext|Xi|Xinerama|Xrandr|Xrender|Xxf86vm)[._].*/
+
+    def linkGuiLibs = { File outDir ->
+        if (!nixLdLibDir.isDirectory() || !outDir.isDirectory()) return
+        nixLdLibDir.listFiles().findAll { it.name ==~ guiLibPattern }.each { src ->
+            new File(outDir, src.name).toPath().with { link ->
+                java.nio.file.Files.deleteIfExists(link)
+                java.nio.file.Files.createSymbolicLink(link, src.toPath())
+            }
+        }
+    }
 
     allprojects {
+        // Java: the JNI directory the simulate launcher puts on LD_LIBRARY_PATH.
         tasks.matching { it.name == "extractReleaseNative" || it.name == "extractDebugNative" }.configureEach { t ->
             doLast {
-                if (!nixLdLibDir.isDirectory()) return
-                def outDir = t.name == "extractReleaseNative" ? new File(buildDir, "jni/release") : new File(buildDir, "jni/debug")
-                if (!outDir.isDirectory()) return
-                nixLdLibDir.listFiles().findAll { it.name ==~ /lib(GL|GLX|GLdispatch|EGL)[._].*/ }.each { src ->
-                    new File(outDir, src.name).toPath().with { link ->
-                        java.nio.file.Files.deleteIfExists(link)
-                        java.nio.file.Files.createSymbolicLink(link, src.toPath())
-                    }
-                }
+                linkGuiLibs(t.name == "extractReleaseNative" ? new File(buildDir, "jni/release") : new File(buildDir, "jni/debug"))
+            }
+        }
+        // C++: <install dir>/lib, which the desktop install script puts on LD_LIBRARY_PATH.
+        tasks.withType(org.gradle.nativeplatform.tasks.InstallExecutable).matching { it.name.contains("x86-64") }.configureEach { t ->
+            doLast {
+                linkGuiLibs(new File(t.installDirectory.get().asFile, "lib"))
             }
         }
     }

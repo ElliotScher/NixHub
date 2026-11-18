@@ -27,9 +27,24 @@
   # libraries: mesa + libglvnd cover OpenGL/GLX for WPILib's halsim_gui
   # extension (the sim GUI) - without them GLFW fails with
   # "GLX: Failed to load GLX" since the default nix-ld library set doesn't
-  # include the graphics stack.
+  # include the graphics stack. The X11 client libs are the ones GLFW's X11
+  # backend dlopen()s itself; Java sims get libX11 from the JVM, but a C++
+  # robot program loads nothing X11, so without them GLFW fails with
+  # "X11: Failed to load Xlib". The Gradle init script in
+  # users/elliotscher/home.nix links all of these next to the sim binary.
   programs.nix-ld.enable = lib.mkDefault true;
-  programs.nix-ld.libraries = lib.mkOverride 100 [ pkgs.mesa pkgs.libglvnd ];
+  programs.nix-ld.libraries = lib.mkOverride 100 [
+    pkgs.mesa
+    pkgs.libglvnd
+    pkgs.libx11
+    pkgs.libxcursor
+    pkgs.libxext
+    pkgs.libxi
+    pkgs.libxinerama
+    pkgs.libxrandr
+    pkgs.libxrender
+    pkgs.libxxf86vm
+  ];
 
   nix.gc = lib.mkDefault {
     automatic = true;

@@ -13,9 +13,14 @@
       url = "github:nix-community/zephyr-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # The Android SDK only, from a newer nixpkgs than the rest of the shell:
+    # the main input predates NDK r30 stable (versions.env's
+    # ANDROID_NDK_VERSION), and moving it forward broke segger-jlink's
+    # download. Fold back into nixpkgs once that input has the NDK.
+    nixpkgs-android.url = "github:nixos/nixpkgs/nixos-unstable";
   };
 
-  outputs = { self, nixpkgs, zephyr-nix }:
+  outputs = { self, nixpkgs, zephyr-nix, nixpkgs-android }:
     let
       # Supported systems for development
       supportedSystems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
@@ -32,12 +37,19 @@
           };
         };
         zephyr = zephyr-nix.packages.${system};
+        androidenv = (import nixpkgs-android {
+          inherit system;
+          config = {
+            allowUnfree = true;
+            android_sdk.accept_license = true;
+          };
+        }).androidenv;
       });
 
       shellBanner = import ../../lib/shell-banner.nix;
     in
     {
-      devShells = forEachSystem ({ pkgs, zephyr, ... }:
+      devShells = forEachSystem ({ pkgs, zephyr, androidenv, ... }:
         let
           # NCS 3.x targets Zephyr SDK 0.17.x. Only the Arm toolchain is
           # fetched - the plain `sdk` attribute ships with no toolchains,
@@ -59,6 +71,26 @@
           # exporting it shell-wide made every other program pick up this
           # nixpkgs' libraries, e.g. the system kicad-cli then loaded an
           # older glibc's libm and crashed.
+          # nixpkgs' flutter SDK with $ORIGIN put back on the Linux engine
+          # libraries' RUNPATH. nixpkgs' patchelf replaces the upstream
+          # RUNPATH ([$ORIGIN]) with store paths, so the engine can no longer
+          # dlopen() a build hook's code asset (bundle/lib/libmicnote.so) by
+          # name, and `flutter run` / built bundles fail with "Failed to load
+          # dynamic library 'libmicnote.so'".
+          flutterSdk = pkgs.runCommand "flutter-sdk-origin-rpath-${pkgs.flutter.version}" {
+            nativeBuildInputs = [ pkgs.patchelf pkgs.lndir ];
+          } ''
+            mkdir -p $out
+            lndir -silent ${pkgs.flutter.sdk} $out
+            for f in $out/bin/cache/artifacts/engine/linux-*/libflutter_linux_gtk.so; do
+              src=$(readlink -f "$f")
+              rm "$f"
+              cp "$src" "$f"
+              chmod u+w "$f"
+              patchelf --add-rpath '$ORIGIN' "$f"
+            done
+          '';
+
           flutter = pkgs.symlinkJoin {
             name = "flutter-micnote-${pkgs.flutter.version}";
             inherit (pkgs.flutter) version;
@@ -66,6 +98,7 @@
             nativeBuildInputs = [ pkgs.makeWrapper ];
             postBuild = ''
               wrapProgram $out/bin/flutter \
+                --set FLUTTER_ROOT ${flutterSdk} \
                 --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath (flutterLinuxLibs ++ [ pkgs.vulkan-loader ])}
             '';
           };
@@ -119,6 +152,14 @@
             # App (Flutter)
             flutter
           ] ++ flutterLinuxLibs;
+
+          # nixpkgs' cc-wrapper adds -D_FORTIFY_SOURCE to every host compile,
+          # even unoptimized ones. Zephyr's native_sim runner is built at -O0
+          # with -Werror, so glibc's "_FORTIFY_SOURCE requires compiling with
+          # optimization" warning fails every `west twister -p native_sim` run.
+          # Ubuntu/macOS compilers only fortify optimized builds, so this also
+          # brings local host builds in line with CI.
+          hardeningDisable = [ "fortify" "fortify3" ];
 
           commonShellHook = ''
             export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
@@ -178,12 +219,16 @@
             fi
           '';
 
-          androidSdk = (pkgs.androidenv.composeAndroidPackages {
+          # Matches Micnote's tools/versions.env (ANDROID_PLATFORM,
+          # ANDROID_BUILD_TOOLS, ANDROID_NDK_VERSION, ANDROID_CMAKE); update
+          # both together. The SDK is read-only in the store, so Gradle can't
+          # download anything missing: app/android pins the same NDK.
+          androidSdk = (androidenv.composeAndroidPackages {
             includeNDK = true;
-            # TODO: pin platform, build-tools and NDK versions from
-            # tools/versions.env once Phase 0a adds it.
-            platformVersions = [ "35" ];
-            buildToolsVersions = [ "35.0.0" ];
+            ndkVersions = [ "30.0.16248370" ];
+            platformVersions = [ "36" ];
+            buildToolsVersions = [ "36.0.0" ];
+            cmakeVersions = [ "3.22.1" ];
           }).androidsdk;
         in
         rec {
@@ -191,6 +236,7 @@
           micnote = pkgs.mkShell {
             name = "micnote";
             packages = commonPackages;
+            inherit hardeningDisable;
             shellHook = ''
               ${shellBanner {
                 title = "Welcome to the Micnote Development Environment";
@@ -205,6 +251,7 @@
           android = pkgs.mkShell {
             name = "micnote-android";
             packages = commonPackages ++ [ androidSdk pkgs.jdk17 ];
+            inherit hardeningDisable;
             env = {
               ANDROID_HOME = "${androidSdk}/libexec/android-sdk";
               ANDROID_SDK_ROOT = "${androidSdk}/libexec/android-sdk";
