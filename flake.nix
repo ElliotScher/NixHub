@@ -15,6 +15,10 @@
 
     antigravity-cli-nix.url = "github:bigFin/antigravity-cli-nix";
     claude-code-nix.url = "github:sadjow/claude-code-nix";
+    claude-desktop = {
+      url = "github:aaddrick/claude-desktop-debian";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     frc-nix.url = "github:frc4451/frc-nix";
     frc-nix-alpha.url = "github:ElliotScher/frc-nix";
     globalprotect-openconnect.url = "github:yuezk/GlobalProtect-openconnect";

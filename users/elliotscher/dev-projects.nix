@@ -30,6 +30,9 @@
     # GradleRIO 2026, source/target Java 17.
     "Team-190/XRP-Training-Base" = { flake = "FRC/FRC_190/Robot_Code"; shell = "roborio"; };
     "Team-190/GompeiVision" = { flake = "FRC/FRC_190/GompeiVision"; };
+    # The FPGA rewrite (checked out as FRC/GompeiVision-FPGA), not the CPU
+    # pipeline above.
+    "ElliotScher/GompeiVision" = { flake = "FRC/GompeiVision-FPGA"; };
     "ElliotScher/Micnote" = { flake = "Personal/Micnote"; };
     # GaitLib CVT swerve vendordep (WPILib 2026 C++, JDK 17).
     "Quantum-Wind/GaitLib" = { flake = "WPI/GaitLib"; };

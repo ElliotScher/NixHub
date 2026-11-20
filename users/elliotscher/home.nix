@@ -461,6 +461,7 @@ in
         "webstorm.desktop"
         "jetbrains-toolbox.desktop"
         "zotero.desktop"
+        "com.anthropic.Claude.desktop"
         "org.gnome.Settings.desktop"
         "nixos-manual.desktop"
       ];
