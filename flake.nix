@@ -34,6 +34,9 @@
       pkgs = import nixpkgs {
         inherit system;
         config.allowUnfree = true;
+        # CVE-2026-111497 (nixpkgs#590447). Pinned to the exact version so a
+        # newer CLion isn't silently permitted; drop once a fixed one lands.
+        config.permittedInsecurePackages = [ "clion-2026.2.4.1" ];
         overlays = import ./overlays.nix;
       };
 
