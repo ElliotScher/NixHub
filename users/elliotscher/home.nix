@@ -486,6 +486,9 @@ in
         "code.desktop"
         "code-frc-roborio.desktop"
         "code-frc-systemcore.desktop"
+        # FRC Windows VM (NI Driver Station); only installed when `rebuild`
+        # includes the FRC tools, and GNOME skips the pin when it's absent.
+        "frc-windows.desktop"
         "advantagescope.desktop"
         "elastic-dashboard.desktop"
         "choreo.desktop"

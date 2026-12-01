@@ -113,9 +113,4 @@
       may-fail = "true";
     };
   };
-
-  # FRC robot tools (the frc-windows VM: official DS + Phoenix Tuner X), from
-  # ../../common/frc.nix. `rebuild` asks when they're missing or would change;
-  # this is only the default for a plain `nixos-rebuild switch --flake .`.
-  nixhub.frc.enable = lib.mkDefault true;
 }

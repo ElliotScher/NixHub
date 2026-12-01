@@ -33,7 +33,8 @@
     "ElliotScher/Micnote" = { flake = "Personal/Micnote"; };
     # GaitLib CVT swerve vendordep (WPILib 2026 C++, JDK 17).
     "Quantum-Wind/GaitLib" = { flake = "WPI/GaitLib"; };
-    # NI FRC Game Tools (Driver Station, roboRIO Imaging Tool) via Wine.
+    # FRC robot tools (frc-windows VM: official NI DS + Phoenix Tuner X); its dev
+    # flake also carries the NixHub system module and rebuild hook.
     "ElliotScher/FRC-NI-Nix" = { flake = "FRC/FRC-NI-Nix"; };
     # 2k26-Robot-Code / 2k26-SystemCore-Alpha deliberately stay on the
     # code-frc-* launchers in home.nix (per-profile JDK handling).

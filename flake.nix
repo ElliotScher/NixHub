@@ -21,11 +21,10 @@
     };
     frc-nix.url = "github:frc4451/frc-nix";
     frc-nix-alpha.url = "github:ElliotScher/FRC-Nix";
-    # NI FRC Game Tools (Driver Station, LabVIEW Dashboard) under Wine. Local
-    # checkout until it's pushed; then switch to its github: URL. Deliberately
-    # not following nixpkgs: its Wine prefix is built and tested against its
-    # own pinned nixpkgs/Wine.
-    frc-ni-nix.url = "path:/home/elliotscher/Documents/Development/FRC/FRC-NI-Nix";
+    # What the dev flakes contribute to a host (their `nixosModules.nixhub`)
+    # and the choices their rebuild hooks made. This stub has none; `rebuild`
+    # overrides it with a flake generated from dev/ (scripts/rebuild-hooks-lib.sh).
+    rebuild-extensions.url = "path:./lib/rebuild-extensions";
     globalprotect-openconnect.url = "github:yuezk/GlobalProtect-openconnect";
 
     # Declarative Flatpak installs, for apps nixpkgs no longer carries (Brave).
@@ -49,19 +48,20 @@
         lib.filterAttrs (_name: type: type == "directory") (builtins.readDir ./hosts)
       );
 
-      # frc = null: the host's own nixhub.frc.enable default (common/frc.nix);
-      # true/false: force the FRC tools in or out (used by `rebuild`'s prompt).
-      mkHost = name: { frc ? null }:
+      mkHost = name:
         let
           hostUsers = import ./hosts/${name}/users.nix;
           hostUserHome = user: ./hosts/${name}/home/${user}.nix;
         in
         lib.nixosSystem {
           inherit system pkgs;
-          specialArgs = { inherit inputs; };
+          specialArgs = {
+            inherit inputs;
+            # what the dev flakes' rebuild hooks chose (see rebuild-extensions)
+            inherit (inputs.rebuild-extensions) choices;
+          };
           modules = [
             ./common/configuration.nix
-            ./common/frc.nix
             { networking.hostName = name; }
             ./hosts/${name}/configuration.nix
             ./hosts/${name}/hardware-configuration.nix
@@ -78,18 +78,11 @@
               });
             }
           ] ++ map (user: ./users/${user}/account.nix) hostUsers
-            ++ lib.optional (frc != null) { nixhub.frc.enable = frc; };
+            ++ inputs.rebuild-extensions.nixosModules;
         };
     in
     {
-      # <host> uses the host's FRC default; <host>-with-frc / <host>-without-frc
-      # are what `rebuild` switches to after asking (scripts/rebuild.sh).
-      nixosConfigurations =
-        lib.genAttrs hostNames (name: mkHost name { })
-        // lib.listToAttrs (lib.concatMap (name: [
-          (lib.nameValuePair "${name}-with-frc" (mkHost name { frc = true; }))
-          (lib.nameValuePair "${name}-without-frc" (mkHost name { frc = false; }))
-        ]) hostNames);
+      nixosConfigurations = lib.genAttrs hostNames mkHost;
 
       packages.${system} = {
         bootstrap = pkgs.writeShellApplication {
@@ -106,6 +99,7 @@
           runtimeInputs = [ pkgs.git pkgs.jq pkgs.gawk pkgs.findutils pkgs.coreutils ];
           text = ''
             NIXHUB_DEV_PROJECTS_LIB=${./scripts/dev-projects-lib.sh}
+            NIXHUB_REBUILD_HOOKS_LIB=${./scripts/rebuild-hooks-lib.sh}
           '' + builtins.readFile ./scripts/rebuild.sh;
         };
       };
@@ -152,6 +146,37 @@
             ${pkgs.bash}/bin/bash test-dev-projects.sh
             touch $out
           '';
+
+          # Pure, sandboxable test of the generic rebuild hooks (rebuild-hooks-lib.sh)
+          # against a real hook built from the common interface (dev/lib/nixhub-hooks.nix).
+          rebuild-hooks-logic =
+            let
+              hook = (import ./dev/lib/nixhub-hooks.nix).mkRebuildHook {
+                inherit pkgs;
+                name = "test-hook";
+                pre = ''
+                  choose enable true
+                  choose opts '{"x": 1}'
+                  rebuild_args --override-input "$NIXHUB_HOOK_INPUT/x" "path:/a b"
+                  preset mode > "$NIXHUB_HOOK_STATE/preset"
+                  echo "$NIXHUB_HOOK_INPUT" > "$NIXHUB_HOOK_STATE/input"
+                  echo "$NIXHUB_PROJECT_DIR" > "$NIXHUB_HOOK_STATE/project"
+                  read -r line || true
+                  echo "$line" > "$NIXHUB_HOOK_STATE/stdin"
+                  ask "really?" no
+                  echo "$answer" > "$NIXHUB_HOOK_STATE/asked"
+                '';
+                post = ''touch "$NIXHUB_HOOK_STATE/post"'';
+              };
+            in
+            pkgs.runCommand "rebuild-hooks-tests" {
+              nativeBuildInputs = [ pkgs.jq pkgs.gawk ];
+            } ''
+              cp ${./scripts/rebuild-hooks-lib.sh} rebuild-hooks-lib.sh
+              cp ${./scripts/test-rebuild-hooks.sh} test-rebuild-hooks.sh
+              HOOK_UNDER_TEST=${hook}/bin/nixhub-hook-test-hook ${pkgs.bash}/bin/bash test-rebuild-hooks.sh
+              touch $out
+            '';
 
           # NixOS VM smoke test of the shared config (common/ + home-manager),
           # independent of any single host's real hardware.
