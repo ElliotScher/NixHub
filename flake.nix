@@ -20,7 +20,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     frc-nix.url = "github:frc4451/frc-nix";
-    frc-nix-alpha.url = "github:ElliotScher/frc-nix";
+    frc-nix-alpha.url = "github:ElliotScher/FRC-Nix";
+    # NI FRC Game Tools (Driver Station, LabVIEW Dashboard) under Wine. Local
+    # checkout until it's pushed; then switch to its github: URL. Deliberately
+    # not following nixpkgs: its Wine prefix is built and tested against its
+    # own pinned nixpkgs/Wine.
+    frc-ni-nix.url = "path:/home/elliotscher/Documents/Development/FRC/FRC-NI-Nix";
     globalprotect-openconnect.url = "github:yuezk/GlobalProtect-openconnect";
 
     # Declarative Flatpak installs, for apps nixpkgs no longer carries (Brave).
@@ -44,7 +49,9 @@
         lib.filterAttrs (_name: type: type == "directory") (builtins.readDir ./hosts)
       );
 
-      mkHost = name:
+      # frc = null: the host's own nixhub.frc.enable default (common/frc.nix);
+      # true/false: force the FRC tools in or out (used by `rebuild`'s prompt).
+      mkHost = name: { frc ? null }:
         let
           hostUsers = import ./hosts/${name}/users.nix;
           hostUserHome = user: ./hosts/${name}/home/${user}.nix;
@@ -54,6 +61,7 @@
           specialArgs = { inherit inputs; };
           modules = [
             ./common/configuration.nix
+            ./common/frc.nix
             { networking.hostName = name; }
             ./hosts/${name}/configuration.nix
             ./hosts/${name}/hardware-configuration.nix
@@ -69,11 +77,19 @@
                   ++ lib.optional (builtins.pathExists (hostUserHome user)) (hostUserHome user);
               });
             }
-          ] ++ map (user: ./users/${user}/account.nix) hostUsers;
+          ] ++ map (user: ./users/${user}/account.nix) hostUsers
+            ++ lib.optional (frc != null) { nixhub.frc.enable = frc; };
         };
     in
     {
-      nixosConfigurations = lib.genAttrs hostNames mkHost;
+      # <host> uses the host's FRC default; <host>-with-frc / <host>-without-frc
+      # are what `rebuild` switches to after asking (scripts/rebuild.sh).
+      nixosConfigurations =
+        lib.genAttrs hostNames (name: mkHost name { })
+        // lib.listToAttrs (lib.concatMap (name: [
+          (lib.nameValuePair "${name}-with-frc" (mkHost name { frc = true; }))
+          (lib.nameValuePair "${name}-without-frc" (mkHost name { frc = false; }))
+        ]) hostNames);
 
       packages.${system} = {
         bootstrap = pkgs.writeShellApplication {

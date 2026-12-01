@@ -1,5 +1,5 @@
 {
-  description = "FRC 190 Software Knowledge Base Development Flake";
+  description = "190-Software-Knowledge-Base Development Flake";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -32,7 +32,7 @@
 
           shellHook = ''
             ${shellBanner {
-              title = "Welcome to the 190 Software Knowledge Base Dev Environment";
+              title = "Welcome to the 190-Software-Knowledge-Base Development Environment";
               subtitle = "Using Node.js $(node --version) and npm.";
             }}
             echo ""

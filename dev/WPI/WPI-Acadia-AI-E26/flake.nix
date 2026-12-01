@@ -1,5 +1,5 @@
 {
-  description = "Acadia AI E26 IQP Group Development Flake";
+  description = "WPI-Acadia-AI-E26 (IQP Group) Development Flake";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -65,7 +65,7 @@
             export LD_LIBRARY_PATH="${libPath}:$LD_LIBRARY_PATH"
 
             ${shellBanner {
-              title = "Welcome to the Acadia AI E26 Development Environment";
+              title = "Welcome to the WPI-Acadia-AI-E26 Development Environment";
               subtitle = "Using base Python and uv.";
             }}
             echo ""

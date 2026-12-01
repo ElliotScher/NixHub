@@ -34,7 +34,7 @@
 
           shellHook = ''
             ${shellBanner {
-              title = "Welcome to the Metrology Dev Environment";
+              title = "Welcome to the Metrology Development Environment";
               subtitle = "Using Python $(python3 --version) and uv.";
             }}
             echo ""

@@ -2,7 +2,7 @@
 
 Single flake covering every machine's full NixOS system (packages, GNOME
 desktop, home-manager dotfiles) plus standalone development-environment
-flakes (`Acadia_AI_E26/`, etc.). Cloning this repo and running one command
+flakes (`WPI-Acadia-AI-E26/`, etc.). Cloning this repo and running one command
 reproduces a whole machine.
 
 ## Layout

@@ -1,5 +1,5 @@
 {
-  description = "CS 3431 Development Flake";
+  description = "WPI-CS-3431 Development Flake";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -113,7 +113,7 @@
 
           shellHook = ''
             ${shellBanner {
-              title = "Welcome to the CS 3431 Development Environment";
+              title = "Welcome to the WPI-CS-3431 Development Environment";
               subtitle = "Using Oracle SQL Developer ${self.packages.${pkgs.stdenv.hostPlatform.system}.sqldeveloper.version}.";
             }}
             echo ""

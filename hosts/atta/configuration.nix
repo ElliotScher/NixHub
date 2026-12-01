@@ -26,6 +26,24 @@
   # steps in. zram gives it fast compressed swap to work with.
   zramSwap.enable = true;
 
+  # Crash forensics, added after an unexplained hard power-off on 2026-11-30
+  # whose journal just stopped (no panic, no pstore record, no shutdown).
+  # The kernel already writes panic/oops logs to EFI pstore and
+  # systemd-pstore archives them to /var/lib/systemd/pstore on the next
+  # boot, but by default a CPU lockup never panics (so nothing is recorded)
+  # and a panic hangs forever. These make lockups panic, so the cause lands
+  # in pstore, then auto-reboot. Chosen over boot.crashDump, which reserves
+  # 128M and boots into a rescue shell after every crash.
+  # After a crash, check: ls /var/lib/systemd/pstore; journalctl -b -1 -k
+  boot.kernel.sysctl = {
+    "kernel.panic" = 10; # reboot 10s after a panic instead of hanging
+    "kernel.softlockup_panic" = 1;
+    "kernel.hardlockup_panic" = 1;
+  };
+  # Flush journal to disk every 15s (default 5m for non-critical messages),
+  # so less of the lead-up to a hard power-off is lost.
+  services.journald.extraConfig = "SyncIntervalSec=15s";
+
   # GlobalProtect VPN client (gpclient/gpgui), needed to connect to work VPN.
   services.ayatana-indicators.enable = true;
   environment.systemPackages = [
@@ -66,4 +84,38 @@
     enable = true;
     setSocketVariable = true;
   };
+
+  # Wired Ethernet that also reaches an FRC team 190 roboRIO plugged straight
+  # in (static 10.1.90.2, no radio, so nothing hands out an address). The
+  # profile matches any Ethernet adapter (no interface-name: USB adapters get
+  # a different name per port). It still does DHCP, so a normal wired network
+  # works as before; 10.1.90.5/24 is an extra address on top, with no gateway,
+  # so it never takes internet traffic. The DHCP timeout is effectively
+  # infinite and may-fail is set, so a roboRIO link with no DHCP server stays
+  # up instead of NetworkManager giving up and dropping the static address.
+  # Then `./gradlew deploy` (team 190) just works whenever the cable's in.
+  networking.networkmanager.ensureProfiles.profiles.wired-frc-190 = {
+    connection = {
+      id = "Wired (FRC 190)";
+      type = "ethernet";
+      autoconnect = "true";
+      # Win over any other wired profile, e.g. one made by hand with nmcli.
+      autoconnect-priority = "10";
+    };
+    ipv4 = {
+      method = "auto";
+      address1 = "10.1.90.5/24";
+      dhcp-timeout = "2147483647";
+      may-fail = "true";
+    };
+    ipv6 = {
+      method = "auto";
+      may-fail = "true";
+    };
+  };
+
+  # FRC robot tools (the frc-windows VM: official DS + Phoenix Tuner X), from
+  # ../../common/frc.nix. `rebuild` asks when they're missing or would change;
+  # this is only the default for a plain `nixos-rebuild switch --flake .`.
+  nixhub.frc.enable = lib.mkDefault true;
 }

@@ -49,14 +49,28 @@
               # parse class files from anything newer than JDK 24 - JDK 17 is
               # what WPILib 2026 ships and what CI uses.
               pkgs.jdk17
+
+              # Transmission bench load-cell firmware (examples/transmission-bench/
+              # pico): a Pico SDK CMake build for the Pico 2 (RP2350). The SDK
+              # itself isn't from Nix - the project's CMakeLists fetches the
+              # pinned release (with tinyusb) into build/_deps. Keeping the
+              # toolchain in this shell (instead of an ad-hoc nix-shell -p) also
+              # GC-roots it through direnv, so a configured build/ doesn't break
+              # when the store is collected.
+              pkgs.cmake
+              pkgs.gnumake
+              pkgs.gcc-arm-embedded # arm-none-eabi-*, doesn't shadow host gcc
+              pkgs.python3 # the SDK's build scripts
+              pkgs.picotool # flash / inspect UF2s
+              pkgs.picocom # serial monitor for the Pico's USB CDC output
             ];
 
-            # See the FRC 190 Robot_Code flake's env.JAVA_HOME comment - same
+            # See the FRC 190 Robot-Code flake's env.JAVA_HOME comment - same
             # rationale: without it Gradle (and CLion's Gradle integration)
             # falls back to whatever JDK is ambient, here JDK 25, and fails.
             env.JAVA_HOME = "${pkgs.jdk17.home}";
 
-            # See the FRC 190 Robot_Code flake's env.GRADLE_OPTS comment.
+            # See the FRC 190 Robot-Code flake's env.GRADLE_OPTS comment.
             env.GRADLE_OPTS = "-Dorg.gradle.console=rich";
 
             # nixpkgs' cc-wrapper injects hardening flags the WPILib build never
@@ -88,12 +102,30 @@
                 echo ""
               ''}
 
+              ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+                # picotool talks to the Pico over raw USB (BOOTSEL / reset), which
+                # needs its udev rules installed system-wide - this project flake
+                # can't do that. Copying the UF2 onto the BOOTSEL drive works
+                # without them.
+                if grep -qs 2e8a /etc/udev/rules.d/*.rules; then
+                  center "picotool USB access (udev rules): OK"
+                else
+                  center "NOTE: picotool's udev rules aren't installed -"
+                  center "picotool load needs sudo. Add"
+                  center "services.udev.packages = [ pkgs.picotool ];"
+                  center "to your host's NixOS config to fix."
+                fi
+                echo ""
+              ''}
+
               center "You can run your project using:"
               center "./gradlew build"
               center "./gradlew build -Ponlylinuxathena"
               center "./gradlew installRoboRioToolchain"
               center "./gradlew installArm32Toolchain installArm64Toolchain"
               center "./gradlew publishToMavenLocal"
+              center "Bench Pico firmware (in examples/transmission-bench/pico):"
+              center "cmake -S . -B build && cmake --build build -j"
               echo "$BAR"
             '';
           };

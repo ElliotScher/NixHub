@@ -1,5 +1,5 @@
 {
-  description = "RBE 4701 Development Flake";
+  description = "WPI-RBE-4701 Development Flake";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -95,7 +95,7 @@
             export MPLBACKEND=TkAgg
 
             ${shellBanner {
-              title = "Welcome to the RBE 4701 Development Environment";
+              title = "Welcome to the WPI-RBE-4701 Development Environment";
               subtitle = "Using base Python and uv.";
             }}
             echo ""

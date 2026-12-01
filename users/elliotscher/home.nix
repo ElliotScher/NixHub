@@ -46,7 +46,7 @@ let
   # they exist only as devshells in this flake, so Nix only builds/fetches
   # whichever one a given launcher actually enters, rather than keeping
   # both permanently installed.
-  frcRobotCodeFlake = "/home/elliotscher/Documents/NixHub/dev/FRC/FRC_190/Robot_Code";
+  frcRobotCodeFlake = "/home/elliotscher/Documents/NixHub/dev/FRC/FRC-190/Robot-Code";
 
   # Two separate profiles/launchers (roboRIO vs SystemCore), each wrapping
   # its own fixed devshell, rather than one profile with a runtime
@@ -419,6 +419,41 @@ in
       StartupWMClass = "code-frc-systemcore";
     };
   };
+
+  # ---------------------------
+  # Default Applications
+  # ---------------------------
+  # Brave is the default browser. It's the Flathub build (see account.nix),
+  # whose desktop ID is com.brave.Browser.desktop - not the old nixpkgs
+  # brave-browser.desktop, which no longer exists and left GNOME falling
+  # back to Epiphany.
+  #
+  # This makes ~/.config/mimeapps.list a read-only store symlink, so any
+  # "set as default" from an app or GNOME Settings won't stick; change
+  # defaults here instead. The non-browser handlers below were previously
+  # registered imperatively by their apps and are kept so they keep working.
+  xdg.mimeApps = {
+    enable = lib.mkDefault true;
+    defaultApplications = lib.mkDefault (
+      lib.genAttrs [
+        "text/html"
+        "application/xhtml+xml"
+        "x-scheme-handler/http"
+        "x-scheme-handler/https"
+        "x-scheme-handler/about"
+        "x-scheme-handler/unknown"
+        "x-scheme-handler/mailto"
+      ] (_: "com.brave.Browser.desktop")
+      // {
+        "x-scheme-handler/claude-cli" = "claude-code-url-handler.desktop";
+        "x-scheme-handler/jetbrains" = "jetbrainsd.desktop";
+        "x-scheme-handler/slack" = "slack.desktop";
+      }
+    );
+  };
+  # Replace the old imperatively-written mimeapps.list rather than backing it
+  # up - a leftover mimeapps.list.backup would wedge the next switch.
+  xdg.configFile."mimeapps.list".force = true;
 
   # ---------------------------
   # GNOME Settings

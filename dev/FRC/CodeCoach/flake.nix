@@ -33,7 +33,7 @@
             pkgs.nodejs_22
             pkgs.pnpm
             # Both robot controller JDKs at once, unlike the FRC 190
-            # Robot_Code flake's one-shell-per-platform split: CodeCoach's
+            # Robot-Code flake's one-shell-per-platform split: CodeCoach's
             # build-runner tests and evals build roboRIO (JDK 17) *and*
             # SystemCore (JDK 25) fixture projects in the same session.
             pkgs.jdk17
@@ -59,7 +59,7 @@
           env.JAVA_HOME_25 = "${pkgs.jdk25.home}";
           env.JAVA_HOME = "${pkgs.jdk17.home}";
 
-          # See the FRC 190 Robot_Code flake's env.GRADLE_OPTS comment - same
+          # See the FRC 190 Robot-Code flake's env.GRADLE_OPTS comment - same
           # rationale, for the fixture builds run through a plain pipe.
           env.GRADLE_OPTS = "-Dorg.gradle.console=rich";
 
@@ -84,7 +84,7 @@
             fi
 
             ${shellBanner {
-              title = "Welcome to the CodeCoach Dev Environment";
+              title = "Welcome to the CodeCoach Development Environment";
               subtitle = "Using Node.js $(node --version), pnpm $(pnpm --version), JDK 17 + 25.";
             }}
             echo ""

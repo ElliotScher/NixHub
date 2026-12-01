@@ -249,8 +249,8 @@
     eval "$(${pkgs.direnv}/bin/direnv hook bash)"
   '';
 
-  # One alias per development flake under dev/ (e.g. `RBE_4540` runs
-  # `nix develop /home/elliotscher/Documents/NixHub/dev/WPI/RBE_4540`),
+  # One alias per development flake under dev/ (e.g. `WPI-RBE-4540` runs
+  # `nix develop /home/elliotscher/Documents/NixHub/dev/WPI/WPI-RBE-4540`),
   # discovered by recursing dev/ for flake.nix files rather than hand-listed
   # here - a new dev/ flake gets its alias automatically on the next
   # `nixos-rebuild switch`. See lib/dev-flake-aliases.nix.

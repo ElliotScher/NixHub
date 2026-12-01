@@ -1,5 +1,5 @@
 {
-  description = "RBE 4540 ROS 2 (Jazzy) Development Flake";
+  description = "WPI-RBE-4540 ROS 2 (Jazzy) Development Flake";
 
   inputs = {
     nix-ros-overlay.url = "github:lopsided98/nix-ros-overlay/master";
@@ -291,7 +291,7 @@
               fi
 
               ${shellBanner {
-                title = "Welcome to the RBE 4540 ROS 2 (Jazzy) Development Environment";
+                title = "Welcome to the WPI-RBE-4540 ROS 2 (Jazzy) Development Environment";
                 subtitle = "desktop + rviz2 + rqt + colcon";
               }}
               export -f center # so it's still usable from _ros_ws_autosource

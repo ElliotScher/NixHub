@@ -1,5 +1,5 @@
 {
-  description = "Personal Portfolio Development Flake";
+  description = "Portfolio Development Flake";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -39,7 +39,7 @@
             export PUPPETEER_EXECUTABLE_PATH="${pkgs.chromium}/bin/chromium"
 
             ${shellBanner {
-              title = "Welcome to the Personal Portfolio Dev Environment";
+              title = "Welcome to the Portfolio Development Environment";
               subtitle = "Using Node.js $(node --version) and npm.";
             }}
             echo ""
