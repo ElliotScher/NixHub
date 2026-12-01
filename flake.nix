@@ -21,10 +21,6 @@
     };
     frc-nix.url = "github:frc4451/frc-nix";
     frc-nix-alpha.url = "github:ElliotScher/FRC-Nix";
-    # What the dev flakes contribute to a host (their `nixosModules.nixhub`)
-    # and the choices their rebuild hooks made. This stub has none; `rebuild`
-    # overrides it with a flake generated from dev/ (scripts/rebuild-hooks-lib.sh).
-    rebuild-extensions.url = "path:./lib/rebuild-extensions";
     globalprotect-openconnect.url = "github:yuezk/GlobalProtect-openconnect";
 
     # Declarative Flatpak installs, for apps nixpkgs no longer carries (Brave).
@@ -48,7 +44,12 @@
         lib.filterAttrs (_name: type: type == "directory") (builtins.readDir ./hosts)
       );
 
-      mkHost = name:
+      # `choices` (what the dev flakes' rebuild hooks chose) and `extraModules`
+      # (their `nixosModules.nixhub`) come from the flake `rebuild` generates
+      # (scripts/rebuild-hooks-lib.sh), which builds the host through
+      # lib.nixosConfigurationsWith below. A plain `nixos-rebuild --flake .`
+      # gets neither.
+      mkHost = { choices ? { }, extraModules ? [ ] }: name:
         let
           hostUsers = import ./hosts/${name}/users.nix;
           hostUserHome = user: ./hosts/${name}/home/${user}.nix;
@@ -56,9 +57,7 @@
         lib.nixosSystem {
           inherit system pkgs;
           specialArgs = {
-            inherit inputs;
-            # what the dev flakes' rebuild hooks chose (see rebuild-extensions)
-            inherit (inputs.rebuild-extensions) choices;
+            inherit inputs choices;
           };
           modules = [
             ./common/configuration.nix
@@ -78,11 +77,13 @@
               });
             }
           ] ++ map (user: ./users/${user}/account.nix) hostUsers
-            ++ inputs.rebuild-extensions.nixosModules;
+            ++ extraModules;
         };
     in
     {
-      nixosConfigurations = lib.genAttrs hostNames mkHost;
+      nixosConfigurations = lib.genAttrs hostNames (mkHost { });
+
+      lib.nixosConfigurationsWith = args: lib.genAttrs hostNames (mkHost args);
 
       packages.${system} = {
         bootstrap = pkgs.writeShellApplication {

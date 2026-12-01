@@ -182,7 +182,8 @@ hooks_build "$NIXHUB_EXTENSIONS" "$(nix eval --raw --impure --expr builtins.curr
 hook_args=()
 hooks_run pre "$tmp/hooks" "$tmp/manifest.json" "$resolved" || { cleanup; die "aborted before building"; }
 
-build_args=(--flake "$nixhub#$host" --override-input rebuild-extensions "path:$NIXHUB_EXTENSIONS" "${hook_args[@]}" "${extra_args[@]}")
+# The generated flake wraps NixHub with the dev flakes' modules and choices.
+build_args=(--flake "path:$NIXHUB_EXTENSIONS#$host" "${hook_args[@]}" "${extra_args[@]}")
 
 case $action in
   build|dry-activate)

@@ -38,7 +38,7 @@
 #   NIXHUB_ACTION           switch | boot | test | build | dry-activate
 #   NIXHUB_CURRENT_SYSTEM   the running system (/run/current-system unless testing)
 #   NIXHUB_HOOK_STATE       a private, persistent state directory for this hook
-#   NIXHUB_HOOK_INPUT       this dev flake's flake-input path in the build, for
+#   NIXHUB_HOOK_INPUT       this dev flake's input name in the build, for
 #                           nested overrides (`--override-input $NIXHUB_HOOK_INPUT/x ...`)
 #   NIXHUB_PROJECT_DIR      the project's located checkout ("" if unknown)
 {
@@ -106,8 +106,8 @@
           if [ -f "$NIXHUB_EXTENSIONS/flake.lock" ]; then cp "$NIXHUB_EXTENSIONS/flake.lock" "$tmp/"; fi
           printf '%s\n' "$choices" > "$tmp/choices.json"
           [ $# -gt 0 ] || set -- --raw
-          nix eval "$@" "$NIXHUB#nixosConfigurations.\"$NIXHUB_HOST\".$attr" \
-            --override-input rebuild-extensions "path:$tmp" || rc=$?
+          # the extensions flake (same lock, other choices) builds the hosts
+          nix eval "$@" "path:$tmp#nixosConfigurations.\"$NIXHUB_HOST\".$attr" || rc=$?
           rm -rf "$tmp"
           return $rc
         }

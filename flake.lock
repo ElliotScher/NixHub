@@ -438,17 +438,6 @@
         "type": "github"
       }
     },
-    "rebuild-extensions": {
-      "locked": {
-        "path": "./lib/rebuild-extensions",
-        "type": "path"
-      },
-      "original": {
-        "path": "./lib/rebuild-extensions",
-        "type": "path"
-      },
-      "parent": []
-    },
     "root": {
       "inputs": {
         "antigravity-cli-nix": "antigravity-cli-nix",
@@ -460,8 +449,7 @@
         "home-manager": "home-manager",
         "nix-flatpak": "nix-flatpak",
         "nixos-hardware": "nixos-hardware",
-        "nixpkgs": "nixpkgs_7",
-        "rebuild-extensions": "rebuild-extensions"
+        "nixpkgs": "nixpkgs_7"
       }
     },
     "rust-analyzer-src": {

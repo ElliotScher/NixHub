@@ -65,6 +65,8 @@ grep -qF 'dev-FRC-FRC-NI-Nix.url = "git+file:///nix/hub?dir=dev/FRC/FRC-NI-Nix";
 grep -qF 'dev-WPI-RBE-4540.url = "git+file:///nix/hub?dir=dev/WPI/RBE-4540";' "$ext/flake.nix" ||
   fail "extensions flake: WPI input missing"
 grep -q 'nixosModules.nixhub' "$ext/flake.nix" || fail "extensions flake: no nixosModules collection"
+grep -qF 'nixhub.url = "git+file:///nix/hub";' "$ext/flake.nix" || fail "extensions flake: NixHub input missing"
+grep -q 'nixosConfigurationsWith' "$ext/flake.nix" || fail "extensions flake: doesn't build the hosts"
 
 # --- choice merging -------------------------------------------------------------
 printf 'enable\ttrue\nlevel\t3\n' > "$tmp/lines1"
@@ -98,10 +100,10 @@ hooks_run pre "$tmp/hooks" "$tmp/manifest.json" "$tmp/resolved" <<<"from-stdin"
 
 state="$NIXHUB_STATE_DIR/hooks/test-hook"
 expect_eq "pre: choices" "$(jq -cS . "$ext/choices.json")" '{"test-hook":{"enable":true,"opts":{"x":1}}}'
-expect_eq "pre: rebuild args" "${hook_args[*]}" "--override-input rebuild-extensions/dev-FRC-FRC-NI-Nix/x path:/a b"
+expect_eq "pre: rebuild args" "${hook_args[*]}" "--override-input dev-FRC-FRC-NI-Nix/x path:/a b"
 expect_eq "pre: arg with a space stays one arg" "${#hook_args[@]}" "3"
 expect_eq "pre: last preset wins" "$(cat "$state/preset")" "faster"
-expect_eq "pre: hook input env" "$(cat "$state/input")" "rebuild-extensions/dev-FRC-FRC-NI-Nix"
+expect_eq "pre: hook input env" "$(cat "$state/input")" "dev-FRC-FRC-NI-Nix"
 expect_eq "pre: project dir env" "$(cat "$state/project")" "/home/me/FRC-NI-Nix"
 expect_eq "pre: stdin is the caller's" "$(cat "$state/stdin")" "from-stdin"
 expect_eq "pre: no-terminal ask takes the default" "$(cat "$state/asked")" "no"
