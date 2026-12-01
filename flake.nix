@@ -181,7 +181,7 @@
 
           # NixOS VM smoke test of the shared config (common/ + home-manager),
           # independent of any single host's real hardware.
-          vm-smoke-test = import ./tests/vm-test.nix { inherit nixpkgs system inputs home-manager; };
+          vm-smoke-test = import ./tests/vm-test.nix { inherit pkgs inputs home-manager; };
         };
     };
 }

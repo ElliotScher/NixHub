@@ -1,12 +1,8 @@
-{ nixpkgs, system, inputs, home-manager }:
+# `pkgs` is the flake's own nixpkgs instance (flake.nix), so the test sees the
+# same allowUnfree / permittedInsecurePackages / overlays as the real hosts
+# instead of a second copy of that config that can drift out of sync.
+{ pkgs, inputs, home-manager }:
 
-let
-  pkgs = import nixpkgs {
-    inherit system;
-    config.allowUnfree = true;
-    overlays = import ../overlays.nix;
-  };
-in
 pkgs.testers.nixosTest {
   name = "nixhub-common-smoke-test";
 
