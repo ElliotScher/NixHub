@@ -498,6 +498,8 @@ in
         "pycharm.desktop"
         "webstorm.desktop"
         "jetbrains-toolbox.desktop"
+        # Flathub install from account.nix (nix-flatpak).
+        "com.bambulab.BambuStudio.desktop"
         "zotero.desktop"
         "com.anthropic.Claude.desktop"
         "org.gnome.Settings.desktop"
@@ -640,7 +642,12 @@ in
       trans-use-custom-opacity = true;
       trans-panel-opacity = 0.8;
 
-      panel-size = 48;
+      # Smaller panel and tighter icon spacing (dash-to-panel's defaults are
+      # margin 8, padding 4) so all ~30 favorites fit on one row, even on a
+      # 1680px-wide external monitor.
+      panel-size = 40;
+      appicon-margin = 2;
+      appicon-padding = 4;
 
       multi-monitors = false;
 

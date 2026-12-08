@@ -82,10 +82,15 @@
     ];
   };
 
-  # Brave's own Flathub build, installed and updated by nix-flatpak on rebuild.
+  # Apps installed and updated from Flathub by nix-flatpak on rebuild:
+  # Brave (removed from nixpkgs) and Bambu Studio (Bambu Lab's official
+  # build; nixpkgs' bambu-studio has no binary cache hit and builds from source).
   services.flatpak = {
     enable = true;
-    packages = [ "com.brave.Browser" ];
+    packages = [
+      "com.brave.Browser"
+      "com.bambulab.BambuStudio"
+    ];
     update.onActivation = true;
   };
 }
