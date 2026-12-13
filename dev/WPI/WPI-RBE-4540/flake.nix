@@ -55,6 +55,10 @@
         pkgs = import nixpkgs {
           inherit system;
           overlays = [ nix-ros-overlay.overlays.default kinovaFix ];
+          # ur-description's package.xml lists BSD-3 plus an "unknown" license,
+          # which nixpkgs treats as unfree. Allowed by name, not wholesale.
+          config.allowUnfreePredicate = pkg:
+            builtins.elem (nixpkgs.lib.getName pkg) [ "ros-jazzy-ur-description" ];
         };
 
         # `pkgs.colcon` (ROS-overlaid) already bundles colcon-ros, -cmake,

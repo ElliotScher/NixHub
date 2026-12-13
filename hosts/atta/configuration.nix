@@ -42,7 +42,7 @@
   };
   # Flush journal to disk every 15s (default 5m for non-critical messages),
   # so less of the lead-up to a hard power-off is lost.
-  services.journald.extraConfig = "SyncIntervalSec=15s";
+  services.journald.settings.Journal.SyncIntervalSec = "15s";
 
   # GlobalProtect VPN client (gpclient/gpgui), needed to connect to work VPN.
   services.ayatana-indicators.enable = true;

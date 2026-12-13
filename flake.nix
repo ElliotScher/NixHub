@@ -2,26 +2,46 @@
   description = "System configurations and development environments";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     # Per-model hardware profiles (e.g. Framework mainboards), imported by
     # individual hosts.
-    nixos-hardware.url = "github:NixOS/nixos-hardware";
-
-    home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    antigravity-cli-nix.url = "github:bigFin/antigravity-cli-nix";
-    claude-code-nix.url = "github:sadjow/claude-code-nix";
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Every input that has its own nixpkgs follows ours, so the whole system
+    # is built from one package set (and the lock holds one nixpkgs).
+    antigravity-cli-nix = {
+      url = "github:bigFin/antigravity-cli-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    claude-code-nix = {
+      url = "github:sadjow/claude-code-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     claude-desktop = {
       url = "github:aaddrick/claude-desktop-debian";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    frc-nix.url = "github:frc4451/frc-nix";
-    frc-nix-alpha.url = "github:ElliotScher/FRC-Nix";
-    globalprotect-openconnect.url = "github:yuezk/GlobalProtect-openconnect";
+    frc-nix = {
+      url = "github:frc4451/frc-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    frc-nix-alpha = {
+      url = "github:ElliotScher/FRC-Nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    globalprotect-openconnect = {
+      url = "github:yuezk/GlobalProtect-openconnect";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     # Declarative Flatpak installs, for apps nixpkgs no longer carries (Brave).
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";

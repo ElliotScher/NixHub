@@ -52,7 +52,7 @@
             # NixOS, so skip the download and point Electron at nixpkgs' build.
             env = {
               ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
-            } // lib.optionalAttrs pkgs.stdenv.isLinux {
+            } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
               ELECTRON_OVERRIDE_DIST_PATH = "${electron}/libexec/electron";
             };
 

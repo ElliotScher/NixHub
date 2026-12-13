@@ -24,7 +24,7 @@
       devShells = forEachSystem ({ pkgs, ... }:
         let
           lib = pkgs.lib;
-          linux = pkgs.stdenv.isLinux;
+          linux = pkgs.stdenv.hostPlatform.isLinux;
 
           # Versions match the repo's pins: training/toolchain.json (wpilib.java = 25),
           # .github/workflows/training.yml (node 22, FLUTTER_VERSION 3.41.9) and

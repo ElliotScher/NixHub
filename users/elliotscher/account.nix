@@ -1,6 +1,16 @@
 { config, pkgs, lib, inputs, ... }:
 
+let
+  system = pkgs.stdenv.hostPlatform.system;
+  frcPkgs = inputs.frc-nix.packages.${system};
+in
 {
+  # Lets this user's flakes supply extra-substituters /
+  # extra-trusted-public-keys through `nixConfig` (e.g. project flakes pulling
+  # from ros.cachix.org) without a per-shell prompt or Nix silently ignoring
+  # them. Concatenates with the "root" NixOS itself trusts.
+  nix.settings.trusted-users = [ "elliotscher" ];
+
   users.users.elliotscher = {
     isNormalUser = lib.mkDefault true;
     description = lib.mkDefault "Elliot Scher";
@@ -19,9 +29,9 @@
       libreoffice-qt
       hunspell
       hunspellDicts.en_US
-      inputs.antigravity-cli-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
-      inputs.claude-code-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
-      inputs.claude-desktop.packages.${pkgs.stdenv.hostPlatform.system}.default
+      inputs.antigravity-cli-nix.packages.${system}.default
+      inputs.claude-code-nix.packages.${system}.default
+      inputs.claude-desktop.packages.${system}.default
       mpv
       tmux
       proton-vpn
@@ -33,27 +43,27 @@
       karere
       discord
 
-      zotero
+      # Zotero comes from Flathub (below).
 
       spotify
 
       jetbrains-toolbox
-      # jetbrains.clion is wrapped below: its bundled C/C++ tooling (ninja,
+      # clion is wrapped below: its bundled C/C++ tooling (ninja,
       # clangd, gdb, lldb, clang-tidy) ships prelinked against gcc's libgcc
       # RPATH only, missing libstdc++.so.6, so those subprocesses fail to
       # launch ("full functionality will be available after restart").
       (symlinkJoin {
         name = "clion";
-        paths = [ jetbrains.clion ];
+        paths = [ clion ];
         buildInputs = [ makeWrapper ];
         postBuild = ''
           wrapProgram $out/bin/clion \
             --prefix LD_LIBRARY_PATH : "${stdenv.cc.cc.lib}/lib"
         '';
       })
-      jetbrains.idea
-      jetbrains.pycharm
-      jetbrains.webstorm
+      intellij-idea
+      pycharm
+      webstorm
 
       # dash-to-dock's isolate-workspaces doesn't actually refresh a
       # favorited (always-shown) icon's running-indicator on a plain
@@ -68,14 +78,14 @@
       gnomeExtensions.gsconnect
       gnomeExtensions.unlock-dialog-background
 
-      # FRC packages (from local frc-nix flake)
-      inputs.frc-nix.packages.${pkgs.stdenv.hostPlatform.system}.advantagescope
-      inputs.frc-nix.packages.${pkgs.stdenv.hostPlatform.system}.pathplanner
-      inputs.frc-nix.packages.${pkgs.stdenv.hostPlatform.system}.sysid
-      inputs.frc-nix.packages.${pkgs.stdenv.hostPlatform.system}.glass
-      inputs.frc-nix.packages.${pkgs.stdenv.hostPlatform.system}.elastic-dashboard
-      inputs.frc-nix.packages.${pkgs.stdenv.hostPlatform.system}.choreo
-      inputs.frc-nix.packages.${pkgs.stdenv.hostPlatform.system}.wpilib-utility
+      # FRC tools, from the frc-nix flake input.
+      frcPkgs.advantagescope
+      frcPkgs.pathplanner
+      frcPkgs.sysid
+      frcPkgs.glass
+      frcPkgs.elastic-dashboard
+      frcPkgs.choreo
+      frcPkgs.wpilib-utility
 
       kicad
       (callPackage ./cad-assistant.nix { })
@@ -83,13 +93,17 @@
   };
 
   # Apps installed and updated from Flathub by nix-flatpak on rebuild:
-  # Brave (removed from nixpkgs) and Bambu Studio (Bambu Lab's official
-  # build; nixpkgs' bambu-studio has no binary cache hit and builds from source).
+  # Brave (removed from nixpkgs), Bambu Studio (Bambu Lab's official build;
+  # nixpkgs' bambu-studio has no binary cache hit and builds from source) and
+  # Zotero (nixpkgs' build runs on Firefox ESR 140, end-of-life since
+  # 2026-10-13 and marked insecure; the official build tracks upstream's
+  # engine updates).
   services.flatpak = {
     enable = true;
     packages = [
       "com.brave.Browser"
       "com.bambulab.BambuStudio"
+      "org.zotero.Zotero"
     ];
     update.onActivation = true;
   };

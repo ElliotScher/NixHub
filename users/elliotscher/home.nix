@@ -46,7 +46,10 @@ let
   # they exist only as devshells in this flake, so Nix only builds/fetches
   # whichever one a given launcher actually enters, rather than keeping
   # both permanently installed.
-  frcRobotCodeFlake = "/home/elliotscher/Documents/NixHub/dev/FRC/FRC-190/Robot-Code";
+  # Relative to the NixHub checkout, which the launcher looks up when it runs
+  # (the one the last `rebuild` recorded, same as `use nixhub` below), so it
+  # follows NixHub if it moves.
+  frcRobotCodeFlake = "dev/FRC/FRC-190/Robot-Code";
 
   # Two separate profiles/launchers (roboRIO vs SystemCore), each wrapping
   # its own fixed devshell, rather than one profile with a runtime
@@ -75,7 +78,8 @@ let
   frcGradleJavaHomeLink = devShellAttr: "${frcGradleJavaHomeDir}/gradle-java-home-${devShellAttr}";
 
   mkFrcCodeLauncher = devShellAttr: pkgs.writeShellScript "code-frc-${devShellAttr}-launcher" ''
-    exec ${pkgs.nix}/bin/nix develop "${frcRobotCodeFlake}#${devShellAttr}" --command bash -c '
+    nixhub=$(cat "$HOME/.local/state/nixhub/root" 2>/dev/null || echo "$HOME/Documents/NixHub")
+    exec ${pkgs.nix}/bin/nix develop "$nixhub/${frcRobotCodeFlake}#${devShellAttr}" --command bash -c '
       mkdir -p "${frcGradleJavaHomeDir}"
       ln -sfn "$JAVA_HOME" "${frcGradleJavaHomeLink devShellAttr}"
       exec code --class=code-frc-${devShellAttr} --profile frc-${devShellAttr} -n
@@ -96,6 +100,25 @@ let
     url = "https://plugins.jetbrains.com/files/19275/1139989/better_direnv-1.4.2.zip";
     hash = "sha256-Use9CLSKRhn5LqcBrMOUgrsTsa0qH86QI4GBGssM0kI=";
   };
+
+  # Desktop/lock-screen wallpapers, unpacked from the repo's zip at build time.
+  # dconf points straight at these store paths, and ~/Pictures/Backgrounds is
+  # a read-only link to the same directory for browsing - add a wallpaper by
+  # adding it to the zip.
+  backgrounds = pkgs.runCommand "backgrounds" { nativeBuildInputs = [ pkgs.unzip ]; } ''
+    unzip -q ${../common/Backgrounds.zip}
+    # The zip carries group-writable modes, which Nix rejects in the store.
+    chmod -R go-w Backgrounds
+    mv Backgrounds "$out"
+  '';
+  background = name: "file://${backgrounds}/${name}";
+
+  # settings.json of every VS Code profile declared below (the default one
+  # lives directly in User/), for the activation steps that make them writable.
+  vscodeSettingsFiles = map
+    (profile:
+      ''"$HOME/.config/Code/User/${lib.optionalString (profile != "default") "profiles/${profile}/"}settings.json"'')
+    (lib.attrNames config.programs.vscode.profiles);
 
   devProjects = import ./dev-projects.nix;
   devProjectsManifest = builtins.toJSON devProjects;
@@ -180,10 +203,10 @@ in
         betterDirenvPlugin;
     })
     [
-      { dir = "IntelliJIdea"; pkg = pkgs.jetbrains.idea; }
-      { dir = "PyCharm"; pkg = pkgs.jetbrains.pycharm; }
-      { dir = "CLion"; pkg = pkgs.jetbrains.clion; }
-      { dir = "WebStorm"; pkg = pkgs.jetbrains.webstorm; }
+      { dir = "IntelliJIdea"; pkg = pkgs.intellij-idea; }
+      { dir = "PyCharm"; pkg = pkgs.pycharm; }
+      { dir = "CLion"; pkg = pkgs.clion; }
+      { dir = "WebStorm"; pkg = pkgs.webstorm; }
     ]
     ++ [
       {
@@ -322,7 +345,7 @@ in
   # ENOENT and aborts the whole extension's activation - which is exactly
   # why VS Code reports "Couldn't find a debug adapter descriptor for debug
   # type 'java'" (and, downstream, WPILib's "no registered deployers" for
-  # Simulate specifically - see vscode_wpilib_profiles memory). Force the
+  # Simulate specifically). Force the
   # module to let us clobber its symlink each switch, then immediately
   # unfold it into individual per-extension symlinks (mirroring what
   # mutableExtensionsDir=true does when it can apply). For most extensions
@@ -494,13 +517,13 @@ in
         "choreo.desktop"
         "pathplanner.desktop"
         "clion.desktop"
-        "idea.desktop"
+        "intellij-idea.desktop"
         "pycharm.desktop"
         "webstorm.desktop"
         "jetbrains-toolbox.desktop"
         # Flathub install from account.nix (nix-flatpak).
         "com.bambulab.BambuStudio.desktop"
-        "zotero.desktop"
+        "org.zotero.Zotero.desktop"
         "com.anthropic.Claude.desktop"
         "org.gnome.Settings.desktop"
         "nixos-manual.desktop"
@@ -527,11 +550,8 @@ in
     };
 
     "org/gnome/desktop/background" = lib.mkDefault {
-      picture-uri =
-        "file:///home/elliotscher/Pictures/Backgrounds/farewelltolorien.jpg";
-
-      picture-uri-dark =
-        "file:///home/elliotscher/Pictures/Backgrounds/lothlorien3.jpg";
+      picture-uri = background "farewelltolorien.jpg";
+      picture-uri-dark = background "lothlorien3.jpg";
 
       picture-options = "zoom";
     };
@@ -552,10 +572,8 @@ in
     "org/gnome/shell/extensions/unlock-dialog-background" = lib.mkDefault {
       switch = true;
 
-      picture-uri =
-        "file:///home/elliotscher/Pictures/Backgrounds/pascal-debrunner-d7Bvh_2cFnA-unsplash.jpg";
-      picture-uri-dark =
-        "file:///home/elliotscher/Pictures/Backgrounds/pascal-debrunner-d7Bvh_2cFnA-unsplash.jpg";
+      picture-uri = background "pascal-debrunner-d7Bvh_2cFnA-unsplash.jpg";
+      picture-uri-dark = background "pascal-debrunner-d7Bvh_2cFnA-unsplash.jpg";
 
       picture-options = "zoom";
     };
@@ -669,7 +687,6 @@ in
         name = "ElliotScher";
         email = "ecscher84@gmail.com";
       };
-      safe.directory = "/home/elliotscher/Documents/NixHub";
       init.defaultBranch = "main";
       credential = {
         helper = "!gh auth git-credential";
@@ -720,24 +737,8 @@ in
     };
   };
 
-  xdg.desktopEntries.zotero = lib.mkDefault {
-    name = "Zotero";
-    exec = "zotero -url %U";
-    icon = "zotero";
-    comment = "Collect, organize, cite, and share your research sources";
-    categories = [ "Office" "Database" ];
-    mimeType = [ "x-scheme-handler/zotero" "text/plain" ];
-    settings = {
-      StartupWMClass = "Zotero";
-    };
-  };
 
-  home.activation.extractBackgrounds = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "$HOME/Pictures/Backgrounds" ]; then
-      mkdir -p "$HOME/Pictures"
-      ${pkgs.unzip}/bin/unzip -q ${../common/Backgrounds.zip} -d "$HOME/Pictures"
-    fi
-  '';
+  home.file."Pictures/Backgrounds".source = backgrounds;
 
   # makeVscodeSettingsWritable (below) intentionally turns the settings.json
   # symlink back into a writable regular file after every activation. That
@@ -748,23 +749,18 @@ in
   # chance to clean it up first). Clear those backups pre-emptively so
   # activation never gets stuck failing on itself.
   home.activation.removeStaleVscodeSettingsBackups = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-    run rm -f \
-      "$HOME/.config/Code/User/settings.json.backup" \
-      "$HOME/.config/Code/User/profiles/frc-roborio/settings.json.backup" \
-      "$HOME/.config/Code/User/profiles/frc-systemcore/settings.json.backup"
+    for settings in ${lib.concatStringsSep " " vscodeSettingsFiles}; do
+      run rm -f "$settings.backup"
+    done
   '';
 
   home.activation.makeVscodeSettingsWritable = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    for settings in \
-      "$HOME/.config/Code/User/settings.json" \
-      "$HOME/.config/Code/User/profiles/frc-roborio/settings.json" \
-      "$HOME/.config/Code/User/profiles/frc-systemcore/settings.json"
-    do
+    for settings in ${lib.concatStringsSep " " vscodeSettingsFiles}; do
       if [ -L "$settings" ]; then
         target=$(readlink "$settings")
-        rm "$settings"
-        cp "$target" "$settings"
-        chmod u+w "$settings"
+        run rm "$settings"
+        run cp "$target" "$settings"
+        run chmod u+w "$settings"
       fi
     done
   '';

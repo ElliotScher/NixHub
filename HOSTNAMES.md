@@ -10,7 +10,7 @@ it's permanent - don't rename an existing `hosts/<name>/` directory. Feel
 free to append more names to the end of this list whenever needed.
 
 1. mine     (minë   - one)   - in use
-2. atta     (atta   - two)
+2. atta     (atta   - two)   - in use
 3. nelde    (neldë  - three)
 4. canta    (canta  - four)
 5. lempe    (lempë  - five)

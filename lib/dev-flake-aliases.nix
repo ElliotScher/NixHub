@@ -2,14 +2,14 @@
 # flake.nix, and returns a `{ <dirname> = "nix develop <devRoot>/<relpath>"; }`
 # attrset - one shell alias per development flake, keyed by that flake
 # directory's own name, so dropping a new flake under dev/ gets it an alias
-# for free on the next `nixos-rebuild switch`, with no matching edit needed
-# here.
+# for free on the next rebuild, with no matching edit needed here.
 #
 # `devDir` is a path (so the recursive `builtins.readDir` walk stays inside
-# the flake's own pure-eval-visible source tree), while `devRoot` is a plain
-# string holding the *live* checkout's absolute path - using a path there
-# instead would point every alias at the immutable /nix/store copy of dev/
-# rather than the working tree these flakes are actually edited in.
+# the flake's own pure-eval-visible source tree), while `devRoot` is a string
+# the shell expands when the alias runs (common/configuration.nix passes one
+# that reads the live checkout's location from NixHub's state file) - using a
+# path there instead would point every alias at the immutable /nix/store copy
+# of dev/ rather than the working tree these flakes are actually edited in.
 { lib, devDir, devRoot }:
 let
   findFlakeDirs = relPath: dir:

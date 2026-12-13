@@ -1,23 +1,17 @@
 { config, pkgs, lib, inputs, ... }:
 
+let
+  # Shell expression for the NixHub checkout: whichever one the last `rebuild`
+  # recorded (scripts/rebuild.sh), so aliases keep working after it moves.
+  # Quoted, so a checkout path with spaces still works.
+  nixhubRoot = ''"$(cat ~/.local/state/nixhub/root 2>/dev/null || echo ~/Documents/NixHub)"'';
+in
 {
   # ---------------------------
   # Nix settings
   # ---------------------------
   nix.settings.experimental-features = lib.mkDefault [ "nix-command" "flakes" ];
   nix.settings.auto-optimise-store = lib.mkDefault true;
-
-  # Trust elliotscher (and root) to supply extra-substituters /
-  # extra-trusted-public-keys via a flake's `nixConfig` (e.g. project flakes
-  # pulling from ros.cachix.org) without an interactive per-shell prompt, and
-  # without Nix silently ignoring the setting because the invoking user is
-  # untrusted.
-  #
-  # mkForce, not mkDefault: upstream's own nix.nix module sets this list via
-  # a plain (priority-100) assignment, which already beats mkDefault
-  # (priority 1000) outright - a plain assignment here would only get merged
-  # in via list concatenation, not reliably override it.
-  nix.settings.trusted-users = lib.mkForce [ "root" "elliotscher" ];
 
   # NOTE: allowUnfree is set when pkgs is constructed in flake.nix, not here -
   # setting nixpkgs.config/overlays as a module option is deprecated once
@@ -32,8 +26,11 @@
   # robot program loads nothing X11, so without them GLFW fails with
   # "X11: Failed to load Xlib". The Gradle init script in
   # users/elliotscher/home.nix links all of these next to the sim binary.
+  # A plain list at normal priority: it concatenates with the base set
+  # (zlib, openssl, libstdc++, ...) nixpkgs' nix-ld module defines, rather
+  # than replacing it.
   programs.nix-ld.enable = lib.mkDefault true;
-  programs.nix-ld.libraries = lib.mkOverride 100 [
+  programs.nix-ld.libraries = [
     pkgs.mesa
     pkgs.libglvnd
     pkgs.libx11
@@ -150,9 +147,12 @@
   # ---------------------------
   services.avahi = {
     enable = lib.mkDefault true;
-    publish = {
-      enable = lib.mkDefault true;
-      userServices = lib.mkDefault true;
+    # Publishing on, including user services (what publish.enable and
+    # publish.userServices did before 26.11).
+    settings.publish = {
+      disable-publishing = lib.mkDefault false;
+      disable-user-service-publishing = lib.mkDefault false;
+      publish-addresses = lib.mkDefault true;
     };
   };
 
@@ -195,7 +195,6 @@
   environment.systemPackages = with pkgs; [
     gnome-tweaks
     gnome-extension-manager
-    fprintd
   ];
 
   # ---------------------------
@@ -220,7 +219,7 @@
   # Runs whichever checkout the last rebuild recorded, so it keeps working
   # after NixHub moves (once `nix run <new path>#rebuild` has been run).
   # Extra args pass through, e.g. `rebuild boot`, `rebuild --show-trace`.
-  environment.shellAliases.rebuild = lib.mkDefault ''nix run "$(cat ~/.local/state/nixhub/root 2>/dev/null || echo ~/Documents/NixHub)#rebuild" --'';
+  environment.shellAliases.rebuild = lib.mkDefault "nix run ${nixhubRoot}#rebuild --";
 
   # Catches a habitual `nixos-rebuild switch` typed straight into a shell,
   # which would skip the dev project check above. `command nixos-rebuild ...`
@@ -250,7 +249,8 @@
   '';
 
   # One alias per development flake under dev/ (e.g. `WPI-RBE-4540` runs
-  # `nix develop /home/elliotscher/Documents/NixHub/dev/WPI/WPI-RBE-4540`),
+  # `nix develop <NixHub>/dev/WPI/WPI-RBE-4540`, NixHub located as for
+  # `rebuild` above),
   # discovered by recursing dev/ for flake.nix files rather than hand-listed
   # here - a new dev/ flake gets its alias automatically on the next
   # `nixos-rebuild switch`. See lib/dev-flake-aliases.nix.
@@ -265,7 +265,7 @@
     (import ../lib/dev-flake-aliases.nix {
       inherit lib;
       devDir = ../dev;
-      devRoot = "/home/elliotscher/Documents/NixHub/dev";
+      devRoot = "${nixhubRoot}/dev";
     });
 
   # ---------------------------

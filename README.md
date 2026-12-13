@@ -2,29 +2,37 @@
 
 Single flake covering every machine's full NixOS system (packages, GNOME
 desktop, home-manager dotfiles) plus standalone development-environment
-flakes (`WPI-Acadia-AI-E26/`, etc.). Cloning this repo and running one command
-reproduces a whole machine.
+flakes under `dev/` (`dev/WPI/WPI-Acadia-AI-E26/`, etc.). Cloning this repo
+and running one command reproduces a whole machine.
 
 ## Layout
 
 ```
 NixHub/
   flake.nix               # inputs + auto-discovers hosts/ as nixosConfigurations
-  bootstrap.sh             # new-machine setup script, exposed as `nix run .#bootstrap`
-  HOSTNAMES.md              # ordered hostname sequence (see below)
+  overlays.nix            # nixpkgs fixes applied to every host
+  bootstrap.sh            # new-machine setup script, exposed as `nix run .#bootstrap`
+  HOSTNAMES.md            # ordered hostname sequence (see below)
   common/
-    configuration.nix       # system config shared by every host, no specific user
+    configuration.nix     # system config shared by every host, no specific user
   users/
+    common/               # assets shared by users (wallpapers)
     <name>/
-      account.nix             # this user's NixOS account (users.users.<name>)
-      home.nix                # this user's home-manager config, shared by every host
+      account.nix         # this user's NixOS account (users.users.<name>)
+      home.nix            # this user's home-manager config, shared by every host
+      dev-projects.nix    # which dev/ flake each of their projects uses
   hosts/
     <name>/
-      configuration.nix      # this host's system deltas
+      configuration.nix   # this host's system deltas
       hardware-configuration.nix  # machine-generated, never hand-edited
-      users.nix                # list of usernames that exist on this host
+      users.nix           # list of usernames that exist on this host
       home/
-        <user>.nix              # this host's home-manager deltas for <user> (optional)
+        <user>.nix        # this host's home-manager deltas for <user> (optional)
+  dev/                    # standalone devshell flakes, one per project
+    lib/                  # shared by them: shell banner, rebuild hook interface
+  lib/                    # Nix helpers for the system config (dev flake aliases)
+  scripts/                # rebuild, bootstrap helpers, and their tests
+  tests/                  # NixOS VM smoke test
 ```
 
 `common/configuration.nix` holds system config shared by every host,
@@ -117,16 +125,15 @@ machine being set up:
 
 It then generates that machine's `hardware-configuration.nix` and scaffolds
 `hosts/<name>/configuration.nix`, `users.nix`, and a `home/<user>.nix` per
-selected user accordingly, and commits + pushes the new host to GitHub. It
-prints the exact rebuild command to run once you've reviewed the scaffolded
-files:
+selected user accordingly, and commits the new host. It then asks before
+each of the last two steps, so you can look over what was generated (and add
+any host-specific config) first:
 
-```
-sudo nixos-rebuild switch --flake ~/Documents/NixHub#<name>
-```
-
-The script doesn't run the rebuild itself, so you get a chance to look over
-what was generated (and add any host-specific config) first.
+- **Push?** - pushes the commit to GitHub; skip it and push later yourself.
+- **Rebuild?** - runs the first switch,
+  `sudo nixos-rebuild switch --flake ~/Documents/NixHub#<name>`; if you skip
+  it, the exact command is printed for later. Every switch after this one
+  should use `rebuild` (below).
 
 Before scaffolding anything, the script checks `gh auth status` and runs
 `gh auth login` if you're not authenticated yet - this is what the push at
@@ -155,6 +162,12 @@ runs everything below in one command:
   hostname-assignment logic in `scripts/pick-hostname.sh`
   (`scripts/test-pick-hostname.sh`), covering the no-hosts-used, some-used,
   all-used, and mid-list-insertion cases.
+- **`checks.dev-projects-logic`** - a pure, sandboxed test of the dev
+  project matching and `.envrc` writing in `scripts/dev-projects-lib.sh`
+  (`scripts/test-dev-projects.sh`).
+- **`checks.rebuild-hooks-logic`** - a pure, sandboxed test of the dev flake
+  rebuild hooks (`scripts/rebuild-hooks-lib.sh`) against a real hook built
+  from `dev/lib/nixhub-hooks.nix` (`scripts/test-rebuild-hooks.sh`).
 - **`checks.vm-smoke-test`** - boots `common/configuration.nix` +
   `users/elliotscher/{account,home}.nix` (the config shared by every host,
   independent of any one host's real hardware) in a NixOS VM and asserts
@@ -173,9 +186,9 @@ since they build real system closures and boot a VM.
 rebuild
 ```
 
-`rebuild` (a shell alias for `nix run ~/Documents/NixHub#rebuild --`, see
-`scripts/rebuild.sh`) locates every dev project listed in
-`users/elliotscher/dev-projects.nix`, then runs
+`rebuild` (a shell alias for `nix run <NixHub>#rebuild --`, run from the
+checkout the last rebuild recorded - see `scripts/rebuild.sh`) locates every
+dev project listed in `users/elliotscher/dev-projects.nix`, then runs
 `sudo nixos-rebuild switch --flake <NixHub>#$(hostname)`. Extra arguments pass
 through (`rebuild boot`, `rebuild --show-trace`). If a project can't be found,
 or is cloned in more than one place, it stops **before** switching;
@@ -186,7 +199,9 @@ caught and points you at `rebuild`; `command nixos-rebuild ...` bypasses that.
 No symlink to `/etc/nixos` is used - the repo's location is the single
 source of truth. `rebuild` records where it ran from in
 `~/.local/state/nixhub/root`, so after moving the checkout, run
-`nix run <new path>#rebuild` once and everything follows it.
+`nix run <new path>#rebuild` once and everything follows it. The same goes for
+the per-devshell aliases (e.g. `WPI-RBE-4540` runs `nix develop` on
+`<NixHub>/dev/WPI/WPI-RBE-4540`) and the FRC VS Code launchers.
 
 ## Dev project environments in IDEs
 
