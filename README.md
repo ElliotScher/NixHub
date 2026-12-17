@@ -201,7 +201,19 @@ source of truth. `rebuild` records where it ran from in
 `~/.local/state/nixhub/root`, so after moving the checkout, run
 `nix run <new path>#rebuild` once and everything follows it. The same goes for
 the per-devshell aliases (e.g. `WPI-RBE-4540` runs `nix develop` on
-`<NixHub>/dev/WPI/WPI-RBE-4540`) and the FRC VS Code launchers.
+`<NixHub>/dev/WPI/WPI-RBE-4540`) and the `wpilib` launcher.
+
+## Robot projects (`wpilib`)
+
+The WPILib app (or the `wpilib` command) opens, simulates, builds or deploys any
+robot project with any WPILib version from 2026 on. It's its own project,
+[WPILib-NixOS](https://github.com/ElliotScher/WPILib-NixOS), configured by
+`programs.wpilib` in `users/elliotscher/home.nix`. Its Gradle and simulator
+fixes only apply to what it starts and to the dev shells that use its
+`gradleHook`, not to Gradle in general.
+
+To pick up a new version of it (new WPILib releases included), run
+`nix flake update wpilib-nixos`, then `rebuild`.
 
 ## Dev project environments in IDEs
 

@@ -148,37 +148,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797295656,
-        "narHash": "sha256-KUiHA1KWNxLUUqmLMnRerhmhY+SOPNIQRx2y9WL6yHY=",
+        "lastModified": 1796022155,
+        "narHash": "sha256-bDADaH2xX9/jtv9E4SaJexadTEZjNoVz7KlYYE2GU1s=",
         "owner": "frc4451",
         "repo": "frc-nix",
-        "rev": "4b0e2dcafd53531939c61ea0317d33f80935c733",
+        "rev": "9814888eaaf1c2014a23a3d2b1c5f3e9efb7aaca",
         "type": "github"
       },
       "original": {
         "owner": "frc4451",
+        "ref": "season/2026",
         "repo": "frc-nix",
-        "type": "github"
-      }
-    },
-    "frc-nix-alpha": {
-      "inputs": {
-        "nix-github-actions": "nix-github-actions_2",
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1791010094,
-        "narHash": "sha256-2gFBJj/VATfTN62kcC8N06KpRCGoVJ5ejzSyjViSkSQ=",
-        "owner": "ElliotScher",
-        "repo": "FRC-Nix",
-        "rev": "b5083a34c4e944c9a73b16d1b2e7c50990dfe425",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ElliotScher",
-        "repo": "FRC-Nix",
         "type": "github"
       }
     },
@@ -285,27 +265,6 @@
         "type": "github"
       }
     },
-    "nix-github-actions_2": {
-      "inputs": {
-        "nixpkgs": [
-          "frc-nix-alpha",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1737420293,
-        "narHash": "sha256-F1G5ifvqTpJq7fdkT34e/Jy9VCyzd5XfJ9TO8fHhJWE=",
-        "owner": "nix-community",
-        "repo": "nix-github-actions",
-        "rev": "f4158fa080ef4503c8f4c820967d946c2af31ec9",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "nix-github-actions",
-        "type": "github"
-      }
-    },
     "nixos-hardware": {
       "inputs": {
         "nixpkgs": [
@@ -363,12 +322,12 @@
         "claude-code-nix": "claude-code-nix",
         "claude-desktop": "claude-desktop",
         "frc-nix": "frc-nix",
-        "frc-nix-alpha": "frc-nix-alpha",
         "globalprotect-openconnect": "globalprotect-openconnect",
         "home-manager": "home-manager",
         "nix-flatpak": "nix-flatpak",
         "nixos-hardware": "nixos-hardware",
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "wpilib-nixos": "wpilib-nixos"
       }
     },
     "rust-analyzer-src": {
@@ -451,6 +410,26 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "wpilib-nixos": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797437167,
+        "narHash": "sha256-8V9fFfoY/gB4O+qIyHBP46NhpICumfuGNBUCpRoaT3o=",
+        "owner": "ElliotScher",
+        "repo": "WPILib-NixOS",
+        "rev": "75f6809be400a26761e29bfae5c751cca2708ac7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ElliotScher",
+        "repo": "WPILib-NixOS",
         "type": "github"
       }
     }

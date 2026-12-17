@@ -18,7 +18,28 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "wpilib-nixos": "wpilib-nixos"
+      }
+    },
+    "wpilib-nixos": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797437167,
+        "narHash": "sha256-8V9fFfoY/gB4O+qIyHBP46NhpICumfuGNBUCpRoaT3o=",
+        "owner": "ElliotScher",
+        "repo": "WPILib-NixOS",
+        "rev": "75f6809be400a26761e29bfae5c751cca2708ac7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ElliotScher",
+        "repo": "WPILib-NixOS",
+        "type": "github"
       }
     }
   },

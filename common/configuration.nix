@@ -17,31 +17,10 @@ in
   # setting nixpkgs.config/overlays as a module option is deprecated once
   # home-manager.useGlobalPkgs is enabled.
 
-  # Enable nix-ld to run pre-compiled Gradle/wpilib binaries dynamically.
-  # libraries: mesa + libglvnd cover OpenGL/GLX for WPILib's halsim_gui
-  # extension (the sim GUI) - without them GLFW fails with
-  # "GLX: Failed to load GLX" since the default nix-ld library set doesn't
-  # include the graphics stack. The X11 client libs are the ones GLFW's X11
-  # backend dlopen()s itself; Java sims get libX11 from the JVM, but a C++
-  # robot program loads nothing X11, so without them GLFW fails with
-  # "X11: Failed to load Xlib". The Gradle init script in
-  # users/elliotscher/home.nix links all of these next to the sim binary.
-  # A plain list at normal priority: it concatenates with the base set
-  # (zlib, openssl, libstdc++, ...) nixpkgs' nix-ld module defines, rather
-  # than replacing it.
+  # Lets prebuilt generic-Linux binaries run (WPILib's cross compilers, Gradle
+  # downloads, language servers, ...). Their loader has a fixed path, so this
+  # part can only be system-wide.
   programs.nix-ld.enable = lib.mkDefault true;
-  programs.nix-ld.libraries = [
-    pkgs.mesa
-    pkgs.libglvnd
-    pkgs.libx11
-    pkgs.libxcursor
-    pkgs.libxext
-    pkgs.libxi
-    pkgs.libxinerama
-    pkgs.libxrandr
-    pkgs.libxrender
-    pkgs.libxxf86vm
-  ];
 
   nix.gc = lib.mkDefault {
     automatic = true;

@@ -3,9 +3,14 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    # Gradle fixes for NixOS (simulator GUI libraries, JDK detection).
+    wpilib-nixos = {
+      url = "github:ElliotScher/WPILib-NixOS";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, wpilib-nixos }:
     let
       # Supported systems for development
       supportedSystems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
@@ -23,11 +28,8 @@
     {
       # One devshell per robot controller platform - not tied to one
       # season's project directory, so a new season's repo reuses whichever
-      # of these matches its controller. VS Code's own JDK 21 (needed only
-      # to host redhat.java's language server) is handled separately and
-      # statically in home.nix, deliberately kept out of both shells here:
-      # a project opened via either shell can only ever be built by its own
-      # matching JDK, never by 21.
+      # of these matches its controller. (The `wpilib` launcher has its own
+      # shells, one per WPILib version - see github:ElliotScher/WPILib-NixOS.)
       devShells = forEachSystem ({ pkgs, ... }: rec {
         # roboRIO-based robot code (2k26 and earlier)
         roborio = pkgs.mkShell {
@@ -39,8 +41,8 @@
 
           # mkShell puts jdk17 on PATH but never sets JAVA_HOME - without it,
           # vscode-gradle's Gradle Tooling API client falls back to whatever
-          # JDK redhat.java uses to host its own language server (JDK 21,
-          # statically pinned in home.nix), so gradle build/import silently
+          # JDK redhat.java uses to host its own language server, so gradle
+          # build/import silently
           # runs on the wrong JDK. Exporting it here lets `code` (launched
           # via `nix develop ... --command code`) and everything it spawns
           # inherit the correct one.
@@ -55,6 +57,7 @@
           env.GRADLE_OPTS = "-Dorg.gradle.console=rich";
 
           shellHook = ''
+            ${pkgs.lib.optionalString (pkgs.stdenv.hostPlatform.system == "x86_64-linux") (wpilib-nixos.lib.gradleHook pkgs)}
             ${shellBanner {
               title = "Welcome to the FRC-190 Robot-Code RoboRIO Development Environment";
               subtitle = "Using JDK 17.";
@@ -84,6 +87,7 @@
           env.GRADLE_OPTS = "-Dorg.gradle.console=rich";
 
           shellHook = ''
+            ${pkgs.lib.optionalString (pkgs.stdenv.hostPlatform.system == "x86_64-linux") (wpilib-nixos.lib.gradleHook pkgs)}
             ${shellBanner {
               title = "Welcome to the FRC-190 Robot-Code SystemCore Development Environment";
               subtitle = "Using JDK 25.";

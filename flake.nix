@@ -30,12 +30,15 @@
       url = "github:aaddrick/claude-desktop-debian";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Desktop FRC tools (AdvantageScope, Choreo, ...): pinned to the 2026 season branch,
+    # since upstream's default branch has moved on to 2027 prereleases.
     frc-nix = {
-      url = "github:frc4451/frc-nix";
+      url = "github:frc4451/frc-nix/season/2026";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    frc-nix-alpha = {
-      url = "github:ElliotScher/FRC-Nix";
+    # The `wpilib` launcher for robot projects.
+    wpilib-nixos = {
+      url = "github:ElliotScher/WPILib-NixOS";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     globalprotect-openconnect = {

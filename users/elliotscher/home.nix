@@ -1,17 +1,6 @@
 { config, pkgs, lib, inputs, ... }:
 
 let
-  # The icon ships inside the vscode-wpilib extension's own (versioned)
-  # directory, so its path shifts on every frc-nix update - pull it out by
-  # name at build time instead of hardcoding a path that'll go stale.
-  # roboRIO stays on the stable frc-nix input; SystemCore tracks the alpha
-  # (2027) input, so each needs its own icon pulled from its own extension.
-  mkWpilibIcon = frcNixInput: pkgs.runCommand "wpilib-icon.svg" { } ''
-    cp "$(find ${frcNixInput.packages.${pkgs.stdenv.hostPlatform.system}.vscode-wpilib} -name 'wpilib-icon.svg' | head -n1)" "$out"
-  '';
-  wpilibIconRoborio = mkWpilibIcon inputs.frc-nix;
-  wpilibIconSystemcore = mkWpilibIcon inputs.frc-nix-alpha;
-
   # Google Messages (messages.google.com/web) is the only client that
   # actually surfaces RCS alongside SMS/MMS, since RCS is proprietary to
   # Google's Jibe backend and isn't exposed through KDE Connect/GSConnect's
@@ -35,56 +24,6 @@ let
     sha256 = "sha256-3WpNssOUyhGqirCHNp8vUKEub4dOSdt7HVYJ0Kj7KMo=";
   };
 
-  # The only JDK that's ever a permanent part of this closure - it's
-  # referenced directly (not via the flake below) purely to host
-  # redhat.java's language server, which needs Java 21+ just to run,
-  # independent of whatever JDK the open project actually builds with.
-  # Shared by both FRC profiles below.
-  frcJdk21 = pkgs.jdk21;
-
-  # JDK 17 (roboRIO) and JDK 25 (SystemCore) are NOT referenced here at all -
-  # they exist only as devshells in this flake, so Nix only builds/fetches
-  # whichever one a given launcher actually enters, rather than keeping
-  # both permanently installed.
-  # Relative to the NixHub checkout, which the launcher looks up when it runs
-  # (the one the last `rebuild` recorded, same as `use nixhub` below), so it
-  # follows NixHub if it moves.
-  frcRobotCodeFlake = "dev/FRC/FRC-190/Robot-Code";
-
-  # Two separate profiles/launchers (roboRIO vs SystemCore), each wrapping
-  # its own fixed devshell, rather than one profile with a runtime
-  # switch: VS Code enforces a single running instance *per profile*, so a
-  # single shared profile can't have two simultaneously-open windows with
-  # different real environments anyway - a second launch would just open a
-  # window in the first one's already-running process, silently ignoring
-  # whichever JDK the second launch tried to select. Separate profiles give
-  # separate single-instance locks, so both can genuinely be open at once,
-  # each with only its own JDK (17 or 25) ever reachable - JDK 21 is never
-  # part of either devshell, so neither can build using it.
-  #
-  # vscode-gradle picks the JVM for its Gradle daemon by checking, in order,
-  # java.import.gradle.java.home, then java.jdt.ls.java.home, then java.home
-  # - it never looks at $JAVA_HOME at all. Since java.jdt.ls.java.home is
-  # always JDK 21 (below), leaving java.import.gradle.java.home unset means
-  # the daemon runs on 21, which then can't satisfy either project's
-  # toolchain (languageVersion 17/25) and fails to import - breaking hover
-  # and semantic highlighting along with the build. Pointing that setting at
-  # a real JDK 17/25 store path directly would pin both permanently into
-  # this closure, so instead each launcher rewrites a stable symlink to
-  # $JAVA_HOME (set by the devshell it just entered) before handing off to
-  # `code` - the Nix-declared setting below is a fixed path, but its target
-  # is only ever whichever JDK that devshell already fetched on demand.
-  frcGradleJavaHomeDir = "${config.home.homeDirectory}/.cache/frc-vscode";
-  frcGradleJavaHomeLink = devShellAttr: "${frcGradleJavaHomeDir}/gradle-java-home-${devShellAttr}";
-
-  mkFrcCodeLauncher = devShellAttr: pkgs.writeShellScript "code-frc-${devShellAttr}-launcher" ''
-    nixhub=$(cat "$HOME/.local/state/nixhub/root" 2>/dev/null || echo "$HOME/Documents/NixHub")
-    exec ${pkgs.nix}/bin/nix develop "$nixhub/${frcRobotCodeFlake}#${devShellAttr}" --command bash -c '
-      mkdir -p "${frcGradleJavaHomeDir}"
-      ln -sfn "$JAVA_HOME" "${frcGradleJavaHomeLink devShellAttr}"
-      exec code --class=code-frc-${devShellAttr} --profile frc-${devShellAttr} -n
-    '
-  '';
 
   defaultVscodeExtensions = [
     pkgs.vscode-extensions.github.vscode-pull-request-github
@@ -136,11 +75,11 @@ let
     "workbench.tips.enabled" = false;
     "workbench.welcomePage.walkthroughs.openOnInstall" = false;
     "extensions.ignoreRecommendations" = true;
-    # The FRC launchers wrap `code` in `nix develop <flake># ...`, which sets
-    # SHELL in the environment it hands to `code` to stdenv.shell - nixpkgs's
+    # `code` started from a `nix develop` shell inherits that shell's
+    # SHELL, which is stdenv.shell - nixpkgs's
     # minimal, non-interactive bash (no readline), not bashInteractive. VS
     # Code inherits that env var and uses it to spawn integrated terminals,
-    # so without this override, terminals in those profiles get a bash build
+    # so without this override, terminals there get a bash build
     # that never strips "\[" "\]" PS1 markers before printing, leaving them
     # visible in the prompt. Pinning the terminal profile to the system's
     # real interactive bash sidesteps whatever $SHELL the launching process
@@ -197,7 +136,7 @@ in
   # flake aliases in common/configuration.nix): a computed key can't be
   # written as `home.file."..."` here, and a whole `home.file = { ... }`
   # would clash with the per-key home.file assignments further down.
-  imports = map
+  imports = [ inputs.wpilib-nixos.homeModules.default ] ++ map
     (ide: {
       home.file.".local/share/JetBrains/${ide.dir}${lib.versions.majorMinor ide.pkg.version}/better_direnv".source =
         betterDirenvPlugin;
@@ -275,172 +214,33 @@ in
       enableExtensionUpdateCheck = false;
       userSettings = defaultVscodeUserSettings;
     };
-    profiles.frc-roborio = {
-      extensions = defaultVscodeExtensions ++ [
-        inputs.frc-nix.packages.${pkgs.stdenv.hostPlatform.system}.vscode-wpilib
-        pkgs.vscode-extensions.vscjava.vscode-java-pack
-        pkgs.vscode-extensions.vscjava.vscode-java-debug
-        pkgs.vscode-extensions.redhat.java
-        pkgs.vscode-extensions.vscjava.vscode-gradle
-      ];
-      userSettings = defaultVscodeUserSettings // {
-        # redhat.java's language server needs Java 21+ just to run, separate
-        # from whatever JDK the open project actually builds with (17 here,
-        # provided by this profile's wrapped launcher's real process
-        # environment, not by a static setting - so it's never a permanent
-        # part of this closure).
-        "java.jdt.ls.java.home" = "${frcJdk21.home}";
-        # See mkFrcCodeLauncher's comment above - this must be set
-        # explicitly or vscode-gradle silently runs its daemon on JDK 21
-        # instead, which can't satisfy this project's JDK 17 toolchain.
-        "java.import.gradle.java.home" = frcGradleJavaHomeLink "roborio";
-      };
-    };
-    profiles.frc-systemcore = {
-      extensions = defaultVscodeExtensions ++ [
-        # Alpha (2027) build of the WPILib tooling - SystemCore-native,
-        # tracked separately from frc-nix so roboRIO stays on the stable
-        # input regardless of what upstream does to the alpha channel.
-        inputs.frc-nix-alpha.packages.${pkgs.stdenv.hostPlatform.system}.vscode-wpilib
-        pkgs.vscode-extensions.vscjava.vscode-java-pack
-        pkgs.vscode-extensions.redhat.java
-        pkgs.vscode-extensions.vscjava.vscode-java-debug
-        pkgs.vscode-extensions.ms-vscode.cpptools
-        pkgs.vscode-extensions.vscjava.vscode-gradle
-      ];
-      userSettings = defaultVscodeUserSettings // {
-        # Unlike frc-roborio, this points at the same per-profile symlink as
-        # java.import.gradle.java.home below, rather than the static JDK 21 -
-        # WPILib's own Build/Deploy/Simulate commands have their own internal
-        # JDK-detection chain (findJdkPath in vscode-wpilib's extension.js)
-        # that checks java.jdt.ls.java.home FIRST, accepting any JDK >=17 it
-        # finds there and completely ignoring java.import.gradle.java.home -
-        # so leaving this statically pinned to JDK 21 made WPILib always
-        # build/deploy/simulate on 21, which SystemCore's build.gradle Java
-        # toolchain (languageVersion=25) rejects outright ("Cannot find a
-        # Java installation ... matching languageVersion=25"). JDK 25 is
-        # still >=21, so pointing this at the symlink satisfies both roles:
-        # redhat.java can still host its language server on it, and it's now
-        # also the first (decisive) value WPILib's own detection reads.
-        # roboRIO can't use this same trick: redhat.java enforces a hard >=21
-        # minimum on this exact setting, and JDK 17 < 21 - but that's fine
-        # there, since roboRIO's build has no explicit toolchain requirement
-        # and compiles successfully under a JDK 21 host JVM anyway.
-        "java.jdt.ls.java.home" = frcGradleJavaHomeLink "systemcore";
-        "java.import.gradle.java.home" = frcGradleJavaHomeLink "systemcore";
-      };
-    };
   };
 
-  # vscode-java-debug's "No-Config Debug" feature always tries to mkdir a
-  # scratch dir at ~/.vscode/extensions/vscjava.vscode-java-debug, regardless
-  # of which profile actually loaded the extension - a known unresolved
-  # nixpkgs/VS Code packaging issue (NixOS/nixpkgs#394692; the same pattern
-  # hits ms-python.debugpy and github.copilot-chat). Because frc-roborio and
-  # frc-systemcore are named profiles, home-manager's vscode module
-  # collapses ~/.vscode/extensions into a single read-only symlink into the
-  # nix store (its writable, per-extension-symlink layout only applies when
-  # no named profiles exist - mkVscodeModule.nix branches on
-  # `allProfilesExceptDefault == {}`), so that mkdir always fails with
-  # ENOENT and aborts the whole extension's activation - which is exactly
-  # why VS Code reports "Couldn't find a debug adapter descriptor for debug
-  # type 'java'" (and, downstream, WPILib's "no registered deployers" for
-  # Simulate specifically). Force the
-  # module to let us clobber its symlink each switch, then immediately
-  # unfold it into individual per-extension symlinks (mirroring what
-  # mutableExtensionsDir=true does when it can apply). For most extensions
-  # that's a single symlink per id, same as before.
-  #
-  # For extensions known to write into their own install path, a symlink
-  # (even one-level-deep, per-child) isn't enough: Node resolves symlinks
-  # when computing a loaded module's own path, so `dist/extension.js`'s
-  # real path is still the nix store, while VS Code's `extensionPath` for a
-  # named-profile-loaded extension resolves to this legacy directory - the
-  # mismatch shows up as "Could not identify extension for 'vscode' require
-  # call" and can leave things like registerDebugAdapterDescriptorFactory
-  # misattributed even though activation reports success. So for these ids
-  # specifically, make a real, fully dereferenced copy instead of symlinks
-  # - small (a few MB) and cheap to redo every switch - so every file's
-  # real path already lives under ~/.vscode/extensions/<id>, matching what
-  # extensionPath expects, while the directory stays genuinely writable for
-  # the runtime mkdir.
-  #
-  # Also skip symlinking extensions.json itself: it's a generated manifest
-  # from the combined store derivation, and a read-only symlink there means
-  # any real `code --install-extension` (e.g. this machine's Claude Code
-  # VS Code companion extension, self-installed on first terminal use)
-  # fails with EROFS trying to record itself. Leaving it absent lets VS
-  # Code (re)generate its own writable one by scanning the directory.
-  #
-  # None of this is used to load extensions for any named profile - those
-  # reference their own nix store paths directly via
-  # ~/.config/Code/User/profiles/<name>/extensions.json - so nothing here
-  # changes what's actually enabled in frc-roborio or frc-systemcore.
-  home.file.".vscode/extensions".force = true;
-  # This repo's global home-manager.backupFileExtension ("backup", set in
-  # flake.nix) makes the core link step back up any existing non-symlink
-  # target before it can (re)place the store symlink here - and since
-  # unfoldVscodeExtensionsDir below always leaves a real directory in place
-  # of that symlink, every switch produces a fresh $extDir.backup that the
-  # *next* switch's backup step then collides with (mv refuses to merge it
-  # into the still-present one from last time), permanently wedging
-  # activation. Nothing under $extDir is unique - it's either a store
-  # symlink or a dereferenced copy sourced from the store (see comment
-  # above) - so there's nothing worth keeping in that backup; clear it right
-  # before the core link step runs so this switch's backup always lands
-  # clean.
-  home.activation.cleanupVscodeExtensionsBackup = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
-    run rm -rf "$HOME/.vscode/extensions.backup"
-  '';
-  home.activation.unfoldVscodeExtensionsDir = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  # The FRC launchers used to be named VS Code profiles, which made
+  # ~/.vscode/extensions one combined store link that activation unfolded into
+  # real files. Clear what that left behind, as it would collide with the
+  # per-extension links home-manager makes now. Anything installed from within
+  # VS Code stays (its directories carry a version, unlike these).
+  home.activation.removeUnfoldedVscodeExtensions = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
     extDir="$HOME/.vscode/extensions"
-    if [ -L "$extDir" ]; then
-      target=$(readlink -f "$extDir")
-      run rm -f "$extDir"
-      run mkdir -p "$extDir"
-      if [ -d "$target" ]; then
-        for entry in "$target"/*; do
-          name=$(basename "$entry")
-          case "$name" in
-            extensions.json|.init-default-profile-extensions)
-              ;;
-            vscjava.vscode-java-debug|ms-python.debugpy|github.copilot-chat)
-              run cp -rL --no-preserve=mode "$entry" "$extDir/$name"
-              run chmod -R u+w "$extDir/$name"
-              ;;
-            *)
-              run ln -sfn "$entry" "$extDir/$name"
-              ;;
-          esac
-        done
+    if [ -d "$extDir" ] && [ ! -L "$extDir" ]; then
+      run find "$extDir" -mindepth 1 -maxdepth 1 -type l \
+        -lname '/nix/store/*-vscode-extensions/share/vscode/extensions/*' -delete
+      run rm -rf "$extDir.backup"
+      if [ ! -L "$extDir/vscjava.vscode-java-debug" ]; then
+        run rm -rf "$extDir/vscjava.vscode-java-debug"
       fi
     fi
   '';
 
-  xdg.desktopEntries.code-frc-roborio = lib.mkDefault {
-    name = "VS Code (FRC RoboRIO)";
-    genericName = "Text Editor";
-    exec = "${mkFrcCodeLauncher "roborio"}";
-    icon = "${wpilibIconRoborio}";
-    comment = "VS Code with FRC WPILib tools and extensions, for roboRIO (JDK 17) robot code";
-    categories = [ "Utility" "TextEditor" "Development" "IDE" ];
-    mimeType = [ "text/plain" ];
-    settings = {
-      StartupWMClass = "code-frc-roborio";
-    };
-  };
-
-  xdg.desktopEntries.code-frc-systemcore = lib.mkDefault {
-    name = "VS Code (FRC SystemCore)";
-    genericName = "Text Editor";
-    exec = "${mkFrcCodeLauncher "systemcore"}";
-    icon = "${wpilibIconSystemcore}";
-    comment = "VS Code with FRC WPILib tools and extensions, for SystemCore (JDK 25) robot code";
-    categories = [ "Utility" "TextEditor" "Development" "IDE" ];
-    mimeType = [ "text/plain" ];
-    settings = {
-      StartupWMClass = "code-frc-systemcore";
-    };
+  # Any robot project with any WPILib 2026+ version
+  # (github:ElliotScher/WPILib-NixOS). Its Gradle and simulator fixes stay
+  # inside the environments it starts.
+  programs.wpilib = {
+    enable = true;
+    icon = "nixos-colors";
+    inherit (devProjects) searchRoot;
+    vscodeSettings = defaultVscodeUserSettings;
   };
 
   # ---------------------------
@@ -507,8 +307,7 @@ in
         "discord.desktop"
         "spotify.desktop"
         "code.desktop"
-        "code-frc-roborio.desktop"
-        "code-frc-systemcore.desktop"
+        "wpilib.desktop"
         # FRC Windows VM (NI Driver Station); only installed when `rebuild`
         # includes the FRC tools, and GNOME skips the pin when it's absent.
         "frc-windows.desktop"
@@ -764,81 +563,4 @@ in
       fi
     done
   '';
-
-  # Gradle's Java Toolchain auto-detection (used by any project, like
-  # SystemCore's, that declares an explicit `languageVersion` toolchain
-  # requirement) only scans conventional system JDK locations by default -
-  # it never considers arbitrary Nix store paths, so without this it fails
-  # outright with "Cannot find a Java installation ... Toolchain download
-  # repositories have not been configured" even once $JAVA_HOME is correctly
-  # set (see java.jdt.ls.java.home's comment in the frc-systemcore profile
-  # above). Pointing auto-detection at $JAVA_HOME lets it find whichever JDK
-  # the active FRC devshell already put there, instead of trying to download
-  # one. Declared globally (GRADLE_USER_HOME's gradle.properties applies to
-  # every Gradle project on this machine) rather than per-project, matching
-  # the nixld-halsim-gui-fix init script below.
-  home.file.".gradle/gradle.properties".text = ''
-    org.gradle.java.installations.fromEnv=JAVA_HOME
-  '';
-
-  # WPILib's prebuilt halsim_gui.so (the sim GUI) calls
-  # dlopen("libGL.so.1")/dlopen("libGLX.so.0") itself at runtime (GLFW's GLX
-  # backend), rather than declaring them as normal ELF NEEDED entries. That
-  # dlopen only searches the process's LD_LIBRARY_PATH, which WPILib's
-  # simulate launcher hardcodes to just build/jni/{release,debug} - it never
-  # sees this machine's nix-ld library set (NIX_LD_LIBRARY_PATH is not
-  # consulted by a plain dlopen() call; that's only for nix-ld's own loader
-  # substitution on foreign executables). Symlinking mesa/libglvnd's OpenGL
-  # libs directly into that directory is the only place guaranteed to be on
-  # LD_LIBRARY_PATH for the java process WPILib actually launches, and it
-  # needs to be redone every time extractReleaseNative/extractDebugNative
-  # actually re-runs (e.g. after `gradlew clean`), since that task syncs its
-  # output directory and deletes anything not part of the extracted archive.
-  #
-  # C++ robot programs hit the same wall one step earlier: GLFW also
-  # dlopen()s the X11 client libs (libX11, libXcursor, libXrandr, ...), which
-  # the JVM happens to have loaded for Java sims but nothing loads for a C++
-  # one, so the GUI fails with "X11: Failed to load Xlib". The binary is built
-  # by the devshell's Nix GCC (Nix glibc loader, not nix-ld), and its install
-  # script sets LD_LIBRARY_PATH to just <install dir>/lib. So the same links
-  # (GL and X11, all from the nix-ld set in common/configuration.nix) also go
-  # into every desktop C++ install directory after its install task runs.
-  #
-  # Declared as a Gradle init script (applies to every WPILib project on this
-  # machine) so nothing about it is project-specific or imperative - a
-  # `home-manager switch` (or nixos-rebuild) is what puts it in place, not an
-  # ad hoc file write.
-  home.file.".gradle/init.d/nixld-halsim-gui-fix.gradle".text = ''
-    // Personal, machine-local fix (not part of any project repo): see NixHub
-    // users/elliotscher/home.nix for the full explanation.
-    def nixLdLibDir = new File("/run/current-system/sw/share/nix-ld/lib")
-    // What GLFW (inside halsim_gui) dlopen()s: the GL stack and the X11 client libs.
-    def guiLibPattern = ~/lib(GL|GLX|GLdispatch|EGL|X11|X11-xcb|Xcursor|Xext|Xi|Xinerama|Xrandr|Xrender|Xxf86vm)[._].*/
-
-    def linkGuiLibs = { File outDir ->
-        if (!nixLdLibDir.isDirectory() || !outDir.isDirectory()) return
-        nixLdLibDir.listFiles().findAll { it.name ==~ guiLibPattern }.each { src ->
-            new File(outDir, src.name).toPath().with { link ->
-                java.nio.file.Files.deleteIfExists(link)
-                java.nio.file.Files.createSymbolicLink(link, src.toPath())
-            }
-        }
-    }
-
-    allprojects {
-        // Java: the JNI directory the simulate launcher puts on LD_LIBRARY_PATH.
-        tasks.matching { it.name == "extractReleaseNative" || it.name == "extractDebugNative" }.configureEach { t ->
-            doLast {
-                linkGuiLibs(t.name == "extractReleaseNative" ? new File(buildDir, "jni/release") : new File(buildDir, "jni/debug"))
-            }
-        }
-        // C++: <install dir>/lib, which the desktop install script puts on LD_LIBRARY_PATH.
-        tasks.withType(org.gradle.nativeplatform.tasks.InstallExecutable).matching { it.name.contains("x86-64") }.configureEach { t ->
-            doLast {
-                linkGuiLibs(new File(t.installDirectory.get().asFile, "lib"))
-            }
-        }
-    }
-  '';
-
 }

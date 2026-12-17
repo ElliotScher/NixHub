@@ -36,7 +36,9 @@
     # FRC robot tools (frc-windows VM: official NI DS + Phoenix Tuner X); its dev
     # flake also carries the NixHub system module and rebuild hook.
     "ElliotScher/FRC-NI-Nix" = { flake = "FRC/FRC-NI-Nix"; };
-    # 2k26-Robot-Code / 2k26-SystemCore-Alpha deliberately stay on the
-    # code-frc-* launchers in home.nix (per-profile JDK handling).
+    # The `wpilib` launcher for robot projects, which home.nix installs.
+    "ElliotScher/WPILib-NixOS" = { flake = "FRC/WPILib-NixOS"; };
+    # 2k26-Robot-Code / 2k26-SystemCore-Alpha deliberately have no devshell:
+    # the `wpilib` launcher picks their JDK by WPILib version.
   };
 }

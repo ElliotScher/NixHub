@@ -3,9 +3,14 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    # Gradle fixes for NixOS (simulator GUI libraries, JDK detection).
+    wpilib-nixos = {
+      url = "github:ElliotScher/WPILib-NixOS";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, wpilib-nixos }:
     let
       # Supported systems for development
       supportedSystems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
@@ -82,6 +87,7 @@
             hardeningDisable = [ "all" ];
 
             shellHook = ''
+              ${pkgs.lib.optionalString (pkgs.stdenv.hostPlatform.system == "x86_64-linux") (wpilib-nixos.lib.gradleHook pkgs)}
               ${shellBanner {
                 title = "Welcome to the GaitLib Development Environment";
                 subtitle = "Using JDK 17 and $($CXX --version | head -n1).";
