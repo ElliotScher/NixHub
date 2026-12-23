@@ -308,11 +308,14 @@ in
         "spotify.desktop"
         "code.desktop"
         "wpilib.desktop"
+        # FIRST Driver Station (2027 on), from programs.wpilib like the tools below.
+        "wpilib-driverstation.desktop"
         # FRC Windows VM (NI Driver Station); only installed when `rebuild`
         # includes the FRC tools, and GNOME skips the pin when it's absent.
         "frc-windows.desktop"
-        "advantagescope.desktop"
-        "elastic-dashboard.desktop"
+        # WPILib tools: app entries from programs.wpilib, which ask for the version.
+        "wpilib-advantagescope.desktop"
+        "wpilib-elastic.desktop"
         "choreo.desktop"
         "pathplanner.desktop"
         "clion.desktop"
@@ -536,6 +539,12 @@ in
     };
   };
 
+
+  # The Driver Station's own icon instead of the WPILib one. mkForce because
+  # programs.wpilib already sets it.
+  xdg.desktopEntries.wpilib-driverstation.icon = lib.mkForce "${pkgs.callPackage ./driverstation-icon.nix {
+    inherit (inputs) wpilib-nixos;
+  }}";
 
   home.file."Pictures/Backgrounds".source = backgrounds;
 

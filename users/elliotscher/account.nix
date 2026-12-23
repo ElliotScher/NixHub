@@ -78,12 +78,10 @@ in
       gnomeExtensions.gsconnect
       gnomeExtensions.unlock-dialog-background
 
-      # FRC tools, from the frc-nix flake input.
-      frcPkgs.advantagescope
+      # FRC tools from the frc-nix flake input. WPILib's own (Glass, SysId,
+      # AdvantageScope, Elastic...) have app entries from programs.wpilib in
+      # home.nix, which ask which WPILib version to start.
       frcPkgs.pathplanner
-      frcPkgs.sysid
-      frcPkgs.glass
-      frcPkgs.elastic-dashboard
       frcPkgs.choreo
       frcPkgs.wpilib-utility
 

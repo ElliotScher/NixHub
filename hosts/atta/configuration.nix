@@ -65,7 +65,10 @@
   # /dev/ttyACM*) - needed for ROS2 robotics hardware (microcontrollers,
   # LIDAR, etc). On Ubuntu this is normally `sudo usermod -aG dialout $USER`;
   # on NixOS it has to go through extraGroups + a rebuild instead.
-  users.users.elliotscher.extraGroups = [ "libvirtd" "dialout" ];
+  # "input" lets the FIRST Driver Station (`wpilib tool driverstation`) read the
+  # keyboard through /dev/input; it won't start otherwise. It also lets every
+  # other program this user runs read all keyboard and mouse input.
+  users.users.elliotscher.extraGroups = [ "libvirtd" "dialout" "input" ];
 
   # Intel RealSense D405 (RBE 4540 final project camera) udev rules - grants
   # non-root USB access (MODE 0666 + TAG+="uaccess", picked up per-session by
@@ -74,7 +77,16 @@
   # Nordic nRF udev rules (Micnote's Thingy:53 / nRF5340-DK and J-Link
   # probes) - same uaccess mechanism, so nrfutil/west flash work as a normal
   # user.
-  services.udev.packages = [ pkgs.librealsense pkgs.nrf-udev ];
+  # hidraw access for the FIRST Driver Station's controllers. A package rather
+  # than services.udev.extraRules: those land in 99-local.rules, after
+  # 73-seat-late.rules has already handled the uaccess tags.
+  services.udev.packages = [
+    pkgs.librealsense
+    pkgs.nrf-udev
+    (pkgs.writeTextDir "lib/udev/rules.d/72-first-driverstation-hidraw.rules" ''
+      KERNEL=="hidraw*", SUBSYSTEM=="hidraw", MODE="0660", TAG+="uaccess"
+    '')
+  ];
 
   # GompeiVision builds inside its own Dockerfile.X86/ARM images (it needs
   # allwpilib C++ and openpnp-capture, neither of which is in nixpkgs).
