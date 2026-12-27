@@ -227,6 +227,10 @@ devshell on `cd`, and the IDEs pick it up through their direnv plugins:
   CLion and WebStorm declaratively (pinned in `home.nix`). Tick "Enable
   direnv" in a run configuration, or once in the run configuration
   templates; the built-in terminal already gets the env from your shell.
+- **CLion:** better_direnv doesn't support CMake projects. Instead, `home.nix`
+  writes CLion's toolchain settings with a CMake wrapper that runs inside the
+  devshell of whichever project is open. Restart CLion after the first
+  `rebuild`; add further toolchains in `home.nix`, not in the IDE.
 
 Adding a project is one line in `dev-projects.nix` plus a `rebuild`. Moving
 or renaming a project needs no edit at all - the next `rebuild` finds it.

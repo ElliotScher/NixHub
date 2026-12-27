@@ -40,6 +40,47 @@ let
     hash = "sha256-Use9CLSKRhn5LqcBrMOUgrsTsa0qH86QI4GBGssM0kI=";
   };
 
+  # cmake/ctest/cpack for CLion's toolchain setting. better_direnv has no CLion
+  # support, and a CLion started from the desktop has no compiler on PATH, so
+  # these run the real tool inside the devshell of whichever project they're
+  # called for (its .envrc, found upwards from the source directory).
+  # Outside such a project (e.g. CLion's version probe) they're plain cmake.
+  clionCmake = pkgs.symlinkJoin {
+    name = "clion-cmake";
+    paths = map
+      (tool: pkgs.writeShellScriptBin tool ''
+        # A build directory may be outside the project; its cache says where
+        # the source is.
+        source_of() {
+          ${pkgs.gnused}/bin/sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$1/CMakeCache.txt" 2>/dev/null
+        }
+        dir= prev=
+        for arg in "$@"; do
+          case $prev in
+            -S) dir=$arg ;;
+            -B|--build|--test-dir) dir=$(source_of "$arg") ;;
+            *)
+              case $arg in
+                -S?*) dir=''${arg:2} ;;
+                -B?*) dir=$(source_of "''${arg:2}") ;;
+                --test-dir=*) dir=$(source_of "''${arg#*=}") ;;
+              esac ;;
+          esac
+          if [ -d "$dir" ]; then break; fi
+          prev=$arg
+        done
+        if [ ! -d "$dir" ]; then dir=$(source_of .); fi
+        if [ ! -d "$dir" ]; then dir=$PWD; fi
+        # CLion's own wrapper (account.nix) sets this for its bundled tools; it
+        # outranks RUNPATH and breaks programs built with a newer gcc.
+        unset LD_LIBRARY_PATH
+        # Fallback only: the devshell's own cmake comes first on PATH.
+        export PATH="$PATH:${pkgs.cmake}/bin"
+        exec ${lib.getExe config.programs.direnv.package} exec "$dir" ${tool} "$@"
+      '')
+      [ "cmake" "ctest" "cpack" ];
+  };
+
   # Desktop/lock-screen wallpapers, unpacked from the repo's zip at build time.
   # dconf points straight at these store paths, and ~/Pictures/Backgrounds is
   # a read-only link to the same directory for browsing - add a wallpaper by
@@ -124,7 +165,8 @@ in
   };
 
   # JetBrains counterpart of mkhl.direnv: better_direnv applies a project's
-  # .envrc to its run configurations (tick "Enable direnv" per run config, or
+  # .envrc to its run configurations - not CLion's CMake ones, which clionCmake
+  # above covers (tick "Enable direnv" per run config, or
   # once in the run configuration templates). Linked into each IDE's user
   # plugin directory rather than baked in with jetbrains.plugins.addPlugins,
   # which would copy and re-patch every multi-GB IDE locally on each nixpkgs
@@ -547,6 +589,37 @@ in
   }}";
 
   home.file."Pictures/Backgrounds".source = backgrounds;
+
+  # A fixed path for clionToolchains (below), so settings CLion carries over
+  # to its next version don't point at a store path that's been collected.
+  home.file.".local/share/nixhub/clion-cmake".source = clionCmake;
+
+  # CLion's Settings > Build, Execution, Deployment > Toolchains, with
+  # clionCmake (above) as its CMake. A writable copy rather than a home.file
+  # link because CLion rewrites the file itself; every rebuild resets it, so
+  # add further toolchains here, not in the IDE. CLion reads it at startup.
+  # Skipped until a new CLion version has made its own config directory: one
+  # that already exists can stop it importing the previous version's settings
+  # (which include this file, so nothing is lost meanwhile).
+  home.activation.clionToolchains =
+    let
+      version = lib.versions.majorMinor pkgs.clion.version;
+      toolchains = pkgs.writeText "clion-toolchains.xml" ''
+        <application>
+          <component name="CPPToolchains" version="10">
+            <toolchains detectedVersion="5">
+              <toolchain name="Default" toolSetKind="SYSTEM_UNIX_TOOLSET" customCMakePath="${config.home.homeDirectory}/.local/share/nixhub/clion-cmake/bin/cmake" debuggerKind="BUNDLED_GDB" />
+            </toolchains>
+          </component>
+        </application>
+      '';
+    in
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      clionConfig="$HOME/.config/JetBrains/CLion${version}"
+      if [ -d "$clionConfig" ] || ! compgen -G "$HOME/.config/JetBrains/CLion*" > /dev/null; then
+        run install -Dm644 ${toolchains} "$clionConfig/options/linux/toolchains.xml"
+      fi
+    '';
 
   # makeVscodeSettingsWritable (below) intentionally turns the settings.json
   # symlink back into a writable regular file after every activation. That

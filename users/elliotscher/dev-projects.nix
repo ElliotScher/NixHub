@@ -27,6 +27,8 @@
     # build.gradle's Java toolchain asks for languageVersion 25.
     "Team-190/GompeiLib" = { flake = "FRC/FRC-190/Robot-Code"; shell = "systemcore"; };
     "Team-190/GompeiVision" = { flake = "FRC/FRC-190/GompeiVision"; };
+    # Field toolsuite (hub + tools). Runs on Windows/Ubuntu; NixOS is dev only.
+    "Team-190/GompeiField" = { flake = "FRC/FRC-190/GompeiField"; };
     # The FPGA rewrite (checked out as FRC/GompeiVision-FPGA), not the CPU
     # pipeline above.
     "ElliotScher/GompeiVision-FPGA" = { flake = "FRC/GompeiVision-FPGA"; };
