@@ -23,12 +23,14 @@
     "ElliotScher/Metrology" = { flake = "Personal/Metrology"; };
     "ElliotScher/Portfolio" = { flake = "Personal/Portfolio"; };
     "ElliotScher/CodeCoach" = { flake = "FRC/CodeCoach"; };
-    "Team-190/190-Software-Knowledge-Base" = { flake = "FRC/FRC-190/190-Software-Knowledge-Base"; };
+    "Team-190/GompeiLearn" = { flake = "FRC/FRC-190/GompeiLearn"; };
     # build.gradle's Java toolchain asks for languageVersion 25.
     "Team-190/GompeiLib" = { flake = "FRC/FRC-190/Robot-Code"; shell = "systemcore"; };
     "Team-190/GompeiVision" = { flake = "FRC/FRC-190/GompeiVision"; };
     # Field toolsuite (hub + tools). Runs on Windows/Ubuntu; NixOS is dev only.
     "Team-190/GompeiField" = { flake = "FRC/FRC-190/GompeiField"; };
+    # Camera capture, lens models and calibration library. Same setup as GompeiField.
+    "Team-190/GompeiLens" = { flake = "FRC/FRC-190/GompeiLens"; };
     # The FPGA rewrite (checked out as FRC/GompeiVision-FPGA), not the CPU
     # pipeline above.
     "ElliotScher/GompeiVision-FPGA" = { flake = "FRC/GompeiVision-FPGA"; };

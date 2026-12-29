@@ -1,5 +1,5 @@
 {
-  description = "190-Software-Knowledge-Base Development Flake";
+  description = "GompeiLearn Development Flake";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -70,7 +70,7 @@
 
             shellHook = ''
               ${shellBanner {
-                title = "Welcome to the 190-Software-Knowledge-Base Development Environment";
+                title = "Welcome to the GompeiLearn Development Environment";
                 subtitle = "Node.js $(node --version), Java ${jdk.version}${lib.optionalString (full && linux) ", Flutter ${pkgs.flutter341.version}"}.";
               }}
               echo ""
@@ -109,14 +109,14 @@
         rec {
           # Everything: site, training tooling, and the training platform (desktop app, packaging).
           knowledge-base = mkKbShell {
-            name = "190-software-knowledge-base";
+            name = "gompeilearn";
             packages = sitePackages ++ platformPackages;
             full = true;
           };
 
           # Just the site and training tooling (no Flutter or packaging tools).
           site = mkKbShell {
-            name = "190-software-knowledge-base-site";
+            name = "gompeilearn-site";
             packages = sitePackages;
             full = false;
           };

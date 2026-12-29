@@ -33,6 +33,7 @@
             pkgs.ninja
             pkgs.gcc
             pkgs.clang-tools # clangd, clang-format, clang-tidy
+            pkgs.gersemi # CMake formatter (.gersemirc)
             pkgs.gdb
             pkgs.git
             pkgs.pkg-config
@@ -49,9 +50,21 @@
             ]))
             pkgs.check-jsonschema
             pkgs.actionlint
+            # C++ coverage (scripts/coverage.sh). Links, because the clang package
+            # itself would replace gcc as the shell's default compiler.
+            (pkgs.runCommand "clang-coverage-tools" { } ''
+              mkdir -p $out/bin
+              ln -s ${pkgs.clang}/bin/clang ${pkgs.clang}/bin/clang++ $out/bin/
+              ln -s ${pkgs.llvm}/bin/llvm-cov ${pkgs.llvm}/bin/llvm-profdata $out/bin/
+            '')
           ];
 
           env.CMAKE_EXPORT_COMPILE_COMMANDS = "1";
+
+          # Nix's compiler wrapper makes signed overflow wrap, which turns off
+          # UBSan's check for it. CI's compilers don't, so linux-asan would
+          # miss overflows here that fail there.
+          hardeningDisable = [ "strictoverflow" ];
 
           shellHook = ''
             # pyntcore's prebuilt wheel (.venv, scripts/setup-python.sh) finds
