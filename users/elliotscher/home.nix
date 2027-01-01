@@ -356,7 +356,7 @@ in
         # includes the FRC tools, and GNOME skips the pin when it's absent.
         "frc-windows.desktop"
         # WPILib tools: app entries from programs.wpilib, which ask for the version.
-        "wpilib-advantagescope.desktop"
+        "advantagescope.desktop"
         "wpilib-elastic.desktop"
         "choreo.desktop"
         "pathplanner.desktop"

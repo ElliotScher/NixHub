@@ -1,5 +1,5 @@
 {
-  description = "GompeiLens Development Flake";
+  description = "GompeiCV Development Flake";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -20,13 +20,13 @@
     in
     {
       devShells = forEachSystem ({ pkgs, ... }: rec {
-        # Development shell for GompeiLens. The repo itself has no flake: it
+        # Development shell for GompeiCV. The repo itself has no flake: it
         # runs on Windows and Ubuntu, and its versions.json is the source of
         # truth for toolchain/dependency versions. C++ libraries (Eigen,
         # OpenCV, GoogleTest) come from CMake FetchContent, so this shell only
         # needs the toolchain and the lint tools CI also uses.
-        gompeilens = pkgs.mkShell {
-          name = "gompeilens";
+        gompeicv = pkgs.mkShell {
+          name = "gompeicv";
 
           packages = [
             pkgs.cmake
@@ -37,6 +37,14 @@
             pkgs.gdb
             pkgs.git
             pkgs.actionlint
+            pkgs.python3
+            # C++ coverage (scripts/coverage.sh). Links, because the clang package
+            # itself would replace gcc as the shell's default compiler.
+            (pkgs.runCommand "clang-coverage-tools" { } ''
+              mkdir -p $out/bin
+              ln -s ${pkgs.clang}/bin/clang ${pkgs.clang}/bin/clang++ $out/bin/
+              ln -s ${pkgs.llvm}/bin/llvm-cov ${pkgs.llvm}/bin/llvm-profdata $out/bin/
+            '')
           ];
 
           env.CMAKE_EXPORT_COMPILE_COMMANDS = "1";
@@ -53,13 +61,13 @@
             # which may be older than the g++ here.
             export LD_LIBRARY_PATH="${pkgs.stdenv.cc.cc.lib}/lib"
             ${shellBanner {
-              title = "Welcome to the GompeiLens Development Environment";
+              title = "Welcome to the GompeiCV Development Environment";
               subtitle = "cmake --preset linux-debug && ctest --preset linux-debug";
             }}
             echo "$BAR"
           '';
         };
-        default = gompeilens;
+        default = gompeicv;
       });
     };
 }

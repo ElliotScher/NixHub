@@ -29,8 +29,8 @@
     "Team-190/GompeiVision" = { flake = "FRC/FRC-190/GompeiVision"; };
     # Field toolsuite (hub + tools). Runs on Windows/Ubuntu; NixOS is dev only.
     "Team-190/GompeiField" = { flake = "FRC/FRC-190/GompeiField"; };
-    # Camera capture, lens models and calibration library. Same setup as GompeiField.
-    "Team-190/GompeiLens" = { flake = "FRC/FRC-190/GompeiLens"; };
+    # GompeiDetect, GompeiLens and GompeiSolve in one repo. Same setup as GompeiField.
+    "Team-190/GompeiCV" = { flake = "FRC/FRC-190/GompeiCV"; };
     # The FPGA rewrite (checked out as FRC/GompeiVision-FPGA), not the CPU
     # pipeline above.
     "ElliotScher/GompeiVision-FPGA" = { flake = "FRC/GompeiVision-FPGA"; };
